@@ -1,6 +1,6 @@
 name: DZEconomy
-version: '1.1.1'
-main: online.demonzdevelopment.DZEconomy
+version: '1.2.0'
+main: online.demonzdevelopment.dzeconomy.DZEconomy
 api-version: '1.21'
 author: DemonZ Development
 description: Professional multi-currency economy plugin
