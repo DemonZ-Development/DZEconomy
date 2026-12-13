@@ -13,7 +13,7 @@ body:
     attributes:
       label: DZEconomy Version
       description: Which version of DZEconomy are you using?
-      placeholder: "2.0.0"
+      placeholder: "2.3.0"
     validations:
       required: true
 
@@ -22,7 +22,7 @@ body:
     attributes:
       label: Server Software & Version
       description: What server software and Minecraft version are you running?
-      placeholder: "Paper 1.21.4"
+      placeholder: "Paper 26.3"
     validations:
       required: true
 
@@ -31,7 +31,7 @@ body:
     attributes:
       label: Java Version
       description: What Java version is your server using?
-      placeholder: "21.0.2"
+      placeholder: "25.0.4"
     validations:
       required: true
 

@@ -1,21 +1,48 @@
 plugins {
     id 'java'
-    id 'io.github.goooler.shadow' version '8.1.7'
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
 group = 'org.demonz.dev'
-version = '2.1.3'
+version = '2.4.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
 
 repositories {
     mavenCentral()
-    maven { url 'https://repo.papermc.io/repository/maven-public/' }
-    maven { url 'https://repo.extendedclip.com/content/repositories/placeholderapi/' }
-    maven { url 'https://jitpack.io/' }
-    maven { url 'https://repo.luckperms.net/' }
+    maven {
+        name = 'papermc'
+        url = uri('https://repo.papermc.io/repository/maven-public/')
+    }
+    maven {
+        name = 'placeholderapi'
+        url = uri('https://repo.extendedclip.com/content/repositories/placeholderapi/')
+        content {
+            includeGroup 'me.clip'
+        }
+    }
+    maven {
+        name = 'jitpack'
+        url = uri('https://jitpack.io')
+        content {
+            includeGroup 'com.github.MilkBowl'
+        }
+    }
+    maven {
+        name = 'luckperms'
+        url = uri('https://repo.luckperms.net/')
+        content {
+            includeGroup 'net.luckperms'
+        }
+    }
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT'
+    compileOnly 'io.papermc.paper:paper-api:26.4.build.+'
     compileOnly 'me.clip:placeholderapi:2.11.6'
     compileOnly 'net.luckperms:api:5.4'
     compileOnly 'com.github.MilkBowl:VaultAPI:1.7.1'
@@ -38,9 +65,16 @@ dependencies {
     testImplementation 'com.github.MilkBowl:VaultAPI:1.7.1'
 }
 
+configurations.named('compileClasspath') {
+    attributes {
+        attribute(org.gradle.api.attributes.java.TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 17
+    options.compilerArgs << '-Xlint:deprecation' << '-Xlint:removal'
 }
 
 processResources {
@@ -56,6 +90,7 @@ shadowJar {
     archiveVersion.set(project.version)
     archiveClassifier.set('')
 
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     mergeServiceFiles()
 
     relocate 'com.google.gson', 'org.demonz.dev.dzeconomy.libs.gson'
@@ -80,4 +115,7 @@ shadowJar {
 test {
     useJUnitPlatform()
     jvmArgs '-Dnet.bytebuddy.experimental=true'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
