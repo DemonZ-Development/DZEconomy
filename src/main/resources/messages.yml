@@ -1,5 +1,5 @@
 # ╔══════════════════════════════════════════════════════════════╗
-# ║                       DZEconomy v2.1.3                       ║
+# ║                       DZEconomy v2.3.0                       ║
 # ║              Messages & Language Configuration               ║
 # ║                                                              ║
 # ║   Wiki: https://github.com/DemonZ-Development/DZEconomy/wiki/║
@@ -60,6 +60,8 @@ send:
   sender: "&aYou sent &e{symbol}{amount} {currency} &ato &f{receiver}&7. &8(New balance: {symbol}{balance})"
   # Shown to the receiver when they receive currency.
   receiver: "&aYou received &e{symbol}{amount} {currency} &afrom &f{sender}&7. &8(New balance: {symbol}{balance})"
+  # Shown to the sender when an offline player receives currency.
+  offline: "&aSent &e{symbol}{amount} {currency} &ato offline player &f{player}&a."
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                 REQUEST MESSAGES                            ║
@@ -173,6 +175,8 @@ error:
   invalid-currency-type: "&cInvalid currency type! &7Valid: money, mobcoin, gem."
   # Shown when a baltop currency or page argument is invalid.
   invalid-currency-or-page: "&cInvalid currency or page number!"
+  # Shown when a history page argument is invalid.
+  invalid-page: "&cInvalid page number: &f{input}"
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║               ECONOMY COMMAND MESSAGES                      ║
@@ -214,6 +218,14 @@ economy:
     target: "&aYou received &e{symbol}{amount} {currency} &afrom an admin. &8(New balance: {symbol}{balance})"
     failed: "&cFailed to give {currency} to &f{name}&c!"
     usage: "&cUsage: &e/economy give <player> <amount> [currency]"
+
+  # ── History ─────────────────────────────────────────────────
+  history:
+    usage: "&cUsage: &e/economy history <player> [page]"
+
+  # ── Purge ───────────────────────────────────────────────────
+  purge:
+    usage: "&cUsage: &e/economy purge <days> confirm"
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                RANK INTEREST MESSAGES                       ║
@@ -296,5 +308,74 @@ welcome:
 
 mob-rewards:
   # Shown when a player earns a mob reward.
+  # Placeholders: {amount}, {currency}, {mob}
   reward: "&a+{amount} {currency} &7(from killing {mob})"
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                  HISTORY MESSAGES                           ║
+# ╚══════════════════════════════════════════════════════════════╝
+
+history:
+  # Shown when the transaction ledger is disabled in config.yml.
+  disabled: "&cTransaction history is disabled on this server."
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                   WALLET MESSAGES                           ║
+# ╚══════════════════════════════════════════════════════════════╝
+
+wallet:
+  # Shown when the wallet GUI is disabled in config.yml.
+  disabled: "&cThe wallet GUI is disabled on this server."
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                    BANK MESSAGES                            ║
+# ╚══════════════════════════════════════════════════════════════╝
+# Placeholders:
+#   {bank}     – Bank account name
+#   {player}   – Member/owner name
+#   {owner}    – Bank owner name
+#   {members}  – Member count
+#   {amount}   – Formatted amount
+#   {symbol}   – Currency symbol
+#   {balance}  – Player's wallet balance
+
+bank:
+  disabled: "&cBank accounts are disabled on this server."
+  created: "&aCreated bank &e{bank}&a."
+  deleted: "&cDeleted bank &e{bank}&c. &7Returned {symbol}{amount} to your balance."
+  exists: "&cA bank named &f{bank} &calready exists."
+  not-found: "&cNo bank named &f{bank} &cwas found."
+  not-owner: "&cOnly the bank owner can do that."
+  not-member: "&cYou are not a member of that bank."
+  limit: "&cYou have reached the maximum number of banks."
+  insufficient: "&cThe bank (or your wallet) does not have enough funds."
+  balance-limit: "&cYour wallet is already at the maximum balance for that currency."
+  invalid-name: "&cInvalid bank name or amount. Use letters, numbers, and underscores (3-24 characters)."
+  member-exists: "&cThat player is already a member of the bank."
+  owner-cannot-leave: "&cThe bank owner cannot be removed."
+  failed: "&cThe bank operation failed."
+  balance: "&e{bank} &7balance: &a{symbol}{amount}"
+  info: "&e{bank} &8| &7Owner: &f{owner} &8| &7Members: &f{members} &8| &7Balance: &a{symbol}{amount}"
+  list-empty: "&7You are not a member of any banks. &e/bank create <name> &7to make one."
+  deposit-success: "&aDeposited &e{symbol}{amount} &ainto &f{bank}&a. &8(Wallet: {symbol}{balance})"
+  withdraw-success: "&aWithdrew &e{symbol}{amount} &afrom &f{bank}&a. &8(Wallet: {symbol}{balance})"
+  member-added: "&aAdded &f{player} &ato bank &e{bank}&a."
+  member-removed: "&cRemoved &f{player} &cfrom bank &e{bank}&c."
+  usage-create: "&cUsage: &e/bank create <name>"
+  usage-delete: "&cUsage: &e/bank delete <name>"
+  usage-balance: "&cUsage: &e/bank balance <name>"
+  usage-deposit: "&cUsage: &e/bank deposit <name> <amount>"
+  usage-withdraw: "&cUsage: &e/bank withdraw <name> <amount>"
+  usage-addmember: "&cUsage: &e/bank addmember <name> <player>"
+  usage-removemember: "&cUsage: &e/bank removemember <name> <player>"
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                  PAYOUT MESSAGES                            ║
+# ╚══════════════════════════════════════════════════════════════╝
+# Placeholders: {amount}, {currency}, {symbol}
+
+payouts:
+  # Shown to each player when a recurring payout runs.
+  received: "&aYou received a payout of &e{symbol}{amount} {currency}&a!"
+
 

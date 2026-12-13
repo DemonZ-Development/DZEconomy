@@ -6,6 +6,7 @@ import org.demonz.dev.dzeconomy.currency.CurrencyManager;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.config.ConfigManager;
 import org.demonz.dev.dzeconomy.util.MessagesUtil;
+import org.demonz.dev.dzeconomy.util.MinecraftVersion;
 import org.demonz.dev.dzeconomy.util.MoneyUtil;
 
 import org.bukkit.Bukkit;
@@ -87,6 +88,20 @@ public class EconomyCommand implements TabExecutor {
                 return handleGive(sender, args);
             case "backup":
                 return handleBackup(sender);
+            case "restore":
+                return handleRestore(sender, args);
+            case "history":
+                return handleHistory(sender, args);
+            case "supply":
+                return handleSupply(sender);
+            case "tax":
+                return handleTax(sender);
+            case "audit":
+                return handleAudit(sender);
+            case "purge":
+                return handlePurge(sender, args);
+            case "payout":
+                return handlePayout(sender, args);
             default:
                 MessagesUtil.sendMessage(sender, "unknown-subcommand", "%subcommand%", sub);
                 return true;
@@ -100,7 +115,7 @@ public class EconomyCommand implements TabExecutor {
         }
 
         ConfigManager config = plugin.getConfigManager();
-        String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+        String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
         sender.sendMessage(separator);
         sender.sendMessage(MessagesUtil.colorize("&6&l  DZEconomy &7v" + plugin.getDescription().getVersion()));
         sender.sendMessage(MessagesUtil.colorize(""));
@@ -119,7 +134,7 @@ public class EconomyCommand implements TabExecutor {
     }
 
     private boolean handleCredits(CommandSender sender) {
-        String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+        String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
         sender.sendMessage(separator);
         sender.sendMessage(MessagesUtil.colorize("&6&l  DZEconomy &7Credits"));
         sender.sendMessage(MessagesUtil.colorize(""));
@@ -147,6 +162,7 @@ public class EconomyCommand implements TabExecutor {
                 plugin.getEntityDeathListener().reload();
             }
             plugin.reloadTasks();
+            plugin.reloadFeatureManagers();
             if (plugin.getPlaceholderExpansion() != null) {
                 plugin.getPlaceholderExpansion().clearCache();
             }
@@ -172,11 +188,15 @@ public class EconomyCommand implements TabExecutor {
         }
 
         String currentVersion = plugin.getDescription().getVersion();
-        String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+        MinecraftVersion minecraft = MinecraftVersion.detect();
+        String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
         sender.sendMessage(separator);
         sender.sendMessage(MessagesUtil.colorize("&6&l  DZEconomy Version Info"));
         sender.sendMessage(MessagesUtil.colorize(""));
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eInstalled&8: &7v" + currentVersion));
+        sender.sendMessage(MessagesUtil.colorize("  &8▸ &eMinecraft&8: &7"
+                + (minecraft != null ? minecraft.getDisplayVersion() : "unknown")
+                + (minecraft != null && minecraft.isYearBased() ? " &8(year-based)" : "")));
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eServer&8: &7" + Bukkit.getVersion()));
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eBukkit API&8: &7" + Bukkit.getBukkitVersion()));
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eJava&8: &7" + System.getProperty("java.version")));
@@ -201,7 +221,7 @@ public class EconomyCommand implements TabExecutor {
         long uptimeMinutes = uptimeSeconds / 60;
         long uptimeHours = uptimeMinutes / 60;
 
-        String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+        String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
         sender.sendMessage(separator);
         sender.sendMessage(MessagesUtil.colorize("&6&l  DZEconomy Status"));
         sender.sendMessage(MessagesUtil.colorize(""));
@@ -256,6 +276,318 @@ public class EconomyCommand implements TabExecutor {
                 org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, notifyTask);
             }
         });
+        return true;
+    }
+
+    private boolean handleRestore(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("dzeconomy.admin.restore")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        if (args.length < 2) {
+            List<String> snapshots = plugin.getMigrationManager().listSnapshots();
+            sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            sender.sendMessage(MessagesUtil.colorize("&6&l  Economy Snapshots"));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy restore <file> &8- &7Restore balances"));
+            if (snapshots.isEmpty()) {
+                sender.sendMessage(MessagesUtil.colorize("  &7No snapshots found in plugins/DZEconomy/backups."));
+            } else {
+                for (int i = 0; i < Math.min(10, snapshots.size()); i++) {
+                    sender.sendMessage(MessagesUtil.colorize("  &8▸ &7" + snapshots.get(i)));
+                }
+            }
+            sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            return true;
+        }
+        if (args[1].equalsIgnoreCase("list")) {
+            List<String> snapshots = plugin.getMigrationManager().listSnapshots();
+            sender.sendMessage(MessagesUtil.colorize("&6Snapshots&8: &7" + (snapshots.isEmpty()
+                    ? "none" : String.join(", ", snapshots))));
+            return true;
+        }
+
+        String fileName = args[1];
+        sender.sendMessage(MessagesUtil.colorize("&a[DZEconomy] &7Restoring " + fileName + "..."));
+        org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
+            plugin.getMigrationManager().restoreSnapshot(fileName, sender);
+        });
+        return true;
+    }
+
+    private boolean handleHistory(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("dzeconomy.admin.history")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        if (args.length < 2) {
+            MessagesUtil.sendMessage(sender, "usage-economy-history");
+            return true;
+        }
+        int page = 1;
+        if (args.length >= 3) {
+            try {
+                page = Math.max(1, Integer.parseInt(args[2]));
+            } catch (NumberFormatException e) {
+                MessagesUtil.sendMessage(sender, "invalid-page", "%input%", args[2]);
+                return true;
+            }
+        }
+        final int finalPage = page;
+        String targetName = args[1];
+        CurrencyManager cm = plugin.getCurrencyManager();
+        resolveOfflinePlayer(targetName, target -> {
+            if (target == null
+                    || (!target.hasPlayedBefore() && !target.isOnline()
+                    && !cm.playerDataExists(target.getUniqueId()))) {
+                MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
+                return;
+            }
+            if (plugin.getTransactionManager() == null) {
+                MessagesUtil.sendMessage(sender, "history.disabled");
+                return;
+            }
+            int perPage = Math.max(1, plugin.getConfigManager().getConfig()
+                    .getInt("transactions.history-page-size", 8));
+            java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
+                    plugin.getConfigManager().getConfig()
+                            .getString("transactions.history-time-format", "MM-dd HH:mm"));
+            String displayName = target.getName() != null ? target.getName() : targetName;
+            plugin.getTransactionManager().getHistory(target.getUniqueId(),
+                    perPage, (finalPage - 1) * perPage).thenAccept(records -> {
+                Runnable task = () -> {
+                    sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+                    sender.sendMessage(MessagesUtil.colorize("&6&l  History &8- &e" + displayName
+                            + " &8(&7page " + finalPage + "&8)"));
+                    if (records.isEmpty()) {
+                        sender.sendMessage(MessagesUtil.colorize("  &7No transactions found."));
+                    } else {
+                        for (org.demonz.dev.dzeconomy.transaction.TransactionRecord record : records) {
+                            String counterparty = record.getCounterparty() != null
+                                    ? " &8-> &7" + resolvePlayerName(record.getCounterparty()) : "";
+                            String amountColor = record.getAmount() >= 0 ? "&a+" : "&c";
+                            sender.sendMessage(MessagesUtil.colorize("  &8▸ &7"
+                                    + format.format(new java.util.Date(record.getTimestamp()))
+                                    + " &8| &e" + record.getType().name().toLowerCase().replace('_', ' ')
+                                    + counterparty
+                                    + " &8| " + amountColor + fmt(record.getCurrency(), Math.abs(record.getAmount()))
+                                    + " &7" + record.getCurrency().getId()
+                                    + " &8| &7bal &f" + fmt(record.getCurrency(), record.getBalanceAfter())));
+                        }
+                    }
+                    sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+                };
+                if (sender instanceof Player) {
+                    org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
+                } else {
+                    org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+                }
+            });
+        });
+        return true;
+    }
+
+    private boolean handleSupply(CommandSender sender) {
+        if (!sender.hasPermission("dzeconomy.admin.supply")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        sender.sendMessage(MessagesUtil.colorize("&7Calculating economy supply..."));
+        org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
+            CurrencyManager cm = plugin.getCurrencyManager();
+            List<String> lines = new ArrayList<>();
+            for (CurrencyType type : CurrencyType.values()) {
+                double total = cm.getTotalCurrency(type);
+                lines.add(MessagesUtil.colorize("  &8▸ &e" + type.getId() + "&8: &a"
+                        + fmt(type, total)));
+            }
+            double bankTotal = plugin.getBankManager() != null ? plugin.getBankManager().getTotalBalance() : 0;
+            int accounts = plugin.getStorageProvider() != null
+                    ? plugin.getStorageProvider().getAllPlayerUUIDs().size() : cm.getCachedPlayerCount();
+            Runnable task = () -> {
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+                sender.sendMessage(MessagesUtil.colorize("&6&l  Economy Supply"));
+                for (String line : lines) sender.sendMessage(line);
+                if (plugin.getBankManager() != null && plugin.getBankManager().isEnabled()) {
+                    sender.sendMessage(MessagesUtil.colorize("  &8▸ &eBanks&8: &a" + fmt(
+                            plugin.getBankManager().getCurrency(), bankTotal)));
+                }
+                sender.sendMessage(MessagesUtil.colorize("  &8▸ &eAccounts&8: &7" + accounts));
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            };
+            if (sender instanceof Player) {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
+            } else {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+            }
+        });
+        return true;
+    }
+
+    private boolean handleTax(CommandSender sender) {
+        if (!sender.hasPermission("dzeconomy.admin.tax")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        if (plugin.getTransactionManager() == null) {
+            MessagesUtil.sendMessage(sender, "history.disabled");
+            return true;
+        }
+        sender.sendMessage(MessagesUtil.colorize("&7Calculating collected tax..."));
+        List<CurrencyType> types = new ArrayList<>();
+        List<java.util.concurrent.CompletableFuture<Double>> futures = new ArrayList<>();
+        for (CurrencyType type : CurrencyType.values()) {
+            types.add(type);
+            futures.add(plugin.getTransactionManager().getTaxCollected(type));
+        }
+        java.util.concurrent.CompletableFuture.allOf(futures.toArray(
+                new java.util.concurrent.CompletableFuture[0])).thenRun(() -> {
+            Runnable task = () -> {
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+                sender.sendMessage(MessagesUtil.colorize("&6&l  Tax Collected"));
+                for (int i = 0; i < types.size(); i++) {
+                    CurrencyType type = types.get(i);
+                    double tax = futures.get(i).getNow(0.0);
+                    sender.sendMessage(MessagesUtil.colorize("  &8▸ &e" + type.getId() + "&8: &a"
+                            + fmt(type, tax)));
+                }
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            };
+            if (sender instanceof Player) {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
+            } else {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+            }
+        });
+        return true;
+    }
+
+    private boolean handleAudit(CommandSender sender) {
+        if (!sender.hasPermission("dzeconomy.admin.audit")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        if (plugin.getTransactionManager() == null) {
+            MessagesUtil.sendMessage(sender, "history.disabled");
+            return true;
+        }
+
+        List<String> staff = new ArrayList<>();
+        for (Player player : FeatureAdapter.get().getOnlinePlayers()) {
+            if (player.hasPermission("dzeconomy.money.add")
+                    || player.hasPermission("dzeconomy.money.remove")
+                    || player.hasPermission("dzeconomy.money.set")
+                    || player.hasPermission("dzeconomy.admin.give")) {
+                staff.add(player.getName());
+            }
+        }
+
+        plugin.getTransactionManager().getRecent(100).thenAccept(records -> {
+            List<org.demonz.dev.dzeconomy.transaction.TransactionRecord> admin = new ArrayList<>();
+            for (org.demonz.dev.dzeconomy.transaction.TransactionRecord record : records) {
+                if (record.getType().isAdministrative()) {
+                    admin.add(record);
+                }
+            }
+            Runnable task = () -> {
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+                sender.sendMessage(MessagesUtil.colorize("&6&l  Permission & Admin Audit"));
+                sender.sendMessage(MessagesUtil.colorize("  &eOnline staff&8: &7" + (staff.isEmpty()
+                        ? "none" : String.join(", ", staff))));
+                if (admin.isEmpty()) {
+                    sender.sendMessage(MessagesUtil.colorize("  &7No administrative transactions in the recent ledger."));
+                } else {
+                    sender.sendMessage(MessagesUtil.colorize("  &eRecent administrative changes&8:"));
+                    for (int i = 0; i < Math.min(10, admin.size()); i++) {
+                        org.demonz.dev.dzeconomy.transaction.TransactionRecord record = admin.get(i);
+                        sender.sendMessage(MessagesUtil.colorize("  &8▸ &7" + resolvePlayerName(record.getPlayer())
+                                + " &8| &e" + record.getType().name().toLowerCase().replace('_', ' ')
+                                + " &8| &a" + fmt(record.getCurrency(), Math.abs(record.getAmount()))
+                                + " &7" + record.getCurrency().getId()));
+                    }
+                }
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            };
+            if (sender instanceof Player) {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
+            } else {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+            }
+        });
+        return true;
+    }
+
+    private boolean handlePurge(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("dzeconomy.admin.purge")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        if (args.length < 2) {
+            MessagesUtil.sendMessage(sender, "usage-economy-purge");
+            return true;
+        }
+        int days;
+        try {
+            days = Integer.parseInt(args[1]);
+        } catch (NumberFormatException e) {
+            MessagesUtil.sendMessage(sender, "invalid-amount", "%input%", args[1]);
+            return true;
+        }
+        if (days <= 0) {
+            MessagesUtil.sendMessage(sender, "amount-must-be-positive");
+            return true;
+        }
+        if (args.length < 3 || !args[2].equalsIgnoreCase("confirm")) {
+            sender.sendMessage(MessagesUtil.colorize("&e[DZEconomy] &7This will permanently delete transactions older than &e"
+                    + days + " day(s)&7. Run &e/economy purge " + days + " confirm &7to continue."));
+            return true;
+        }
+        long cutoff = System.currentTimeMillis() - (days * 24L * 60L * 60L * 1000L);
+        sender.sendMessage(MessagesUtil.colorize("&7Purging transactions older than " + days + " day(s)..."));
+        plugin.getTransactionManager().purge(cutoff).thenAccept(removed -> {
+            Runnable task = () -> sender.sendMessage(MessagesUtil.colorize(removed >= 0
+                    ? "&a[DZEconomy] &7Purged &e" + removed + " &7transaction(s)."
+                    : "&c[DZEconomy] &7Purge failed - check console."));
+            if (sender instanceof Player) {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
+            } else {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+            }
+        });
+        return true;
+    }
+
+    private boolean handlePayout(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("dzeconomy.admin.payout")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("status")) {
+            var config = plugin.getConfigManager().getConfig();
+            sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            sender.sendMessage(MessagesUtil.colorize("&6&l  Recurring Payouts"));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &eEnabled&8: &7" + config.getBoolean("payouts.enabled", false)));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &eInterval&8: &7" + config.getLong("payouts.interval-minutes", 60) + "m"));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &eAmount&8: &7" + config.getDouble("payouts.amount", 100.0)
+                    + " " + config.getString("payouts.currency", "money")));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy payout run &8- &7Run a round now"));
+            sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            return true;
+        }
+        if (args[1].equalsIgnoreCase("run")) {
+            sender.sendMessage(MessagesUtil.colorize("&7Running payout round..."));
+            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
+                int paid = plugin.getPayoutManager().runPayout();
+                Runnable task = () -> sender.sendMessage(MessagesUtil.colorize(
+                        "&a[DZEconomy] &7Paid &e" + paid + " &7player(s)."));
+                if (sender instanceof Player) {
+                    org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
+                } else {
+                    org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+                }
+            });
+            return true;
+        }
+        MessagesUtil.sendMessage(sender, "unknown-subcommand", "%subcommand%", args[1]);
         return true;
     }
 
@@ -456,7 +788,7 @@ public class EconomyCommand implements TabExecutor {
         CurrencyManager cm = plugin.getCurrencyManager();
 
         final String finalCurrencyName = type.name().toLowerCase();
-        cm.getBalanceTopAsync(type, finalPage * perPage).thenAccept(top -> {
+        plugin.getLeaderboardManager().getTop(type, finalPage * perPage).thenAccept(top -> {
             List<Map.Entry<String, Double>> resolvedTop = new ArrayList<>();
             int start = (finalPage - 1) * perPage;
             for (int i = start; i < Math.min(top.size(), start + perPage); i++) {
@@ -466,7 +798,7 @@ public class EconomyCommand implements TabExecutor {
             }
 
             Runnable sendBaltopTask = () -> {
-                String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+                String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
 
                 sender.sendMessage(separator);
                 sender.sendMessage(MessagesUtil.colorize("&6&l  Balance Top &8- &e" + finalCurrencyName.substring(0, 1).toUpperCase() + finalCurrencyName.substring(1) + " &8▸ &7Page " + finalPage));
@@ -546,7 +878,8 @@ public class EconomyCommand implements TabExecutor {
         String symbol = plugin.getConfigManager().getConfig().getString("currencies." + type.name().toLowerCase() + ".symbol", "$");
 
         for (Player player : FeatureAdapter.get().getOnlinePlayers()) {
-            boolean success = cm.addBalance(player.getUniqueId(), type, amount);
+            boolean success = cm.addBalance(player.getUniqueId(), type, amount,
+                    org.demonz.dev.dzeconomy.transaction.TransactionType.PAYOUT);
             if (success) {
                 count[0]++;
                 org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, player, () ->
@@ -611,7 +944,8 @@ public class EconomyCommand implements TabExecutor {
             }
 
             org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
-                boolean success = cm.addBalance(target.getUniqueId(), finalType, amount);
+                boolean success = cm.addBalance(target.getUniqueId(), finalType, amount,
+                        org.demonz.dev.dzeconomy.transaction.TransactionType.ADMIN_ADD);
 
                 if (success) {
                     double newBalance = cm.getBalance(target.getUniqueId(), finalType);
@@ -665,7 +999,7 @@ public class EconomyCommand implements TabExecutor {
     }
 
     private void sendHelp(CommandSender sender) {
-        String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+        String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
         sender.sendMessage(separator);
         sender.sendMessage(MessagesUtil.colorize("&6&l  DZEconomy Commands"));
         sender.sendMessage(MessagesUtil.colorize(""));
@@ -697,6 +1031,27 @@ public class EconomyCommand implements TabExecutor {
         }
         if (sender.hasPermission("dzeconomy.admin.give")) {
             sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy give <player> <amount> [currency] &8- &7Give any currency"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.history")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy history <player> [page] &8- &7Transaction history"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.supply")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy supply &8- &7Currency supply report"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.tax")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy tax &8- &7Collected tax report"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.audit")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy audit &8- &7Permission and admin audit"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.purge")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy purge <days> confirm &8- &7Delete old transactions"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.payout")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy payout [run|status] &8- &7Recurring payouts"));
+        }
+        if (sender.hasPermission("dzeconomy.admin.restore")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy restore <file> &8- &7Restore a balance snapshot"));
         }
         sender.sendMessage(separator);
     }
@@ -737,6 +1092,13 @@ public class EconomyCommand implements TabExecutor {
             if (sender.hasPermission("dzeconomy.admin.payall")) subs.add("payall");
             if (sender.hasPermission("dzeconomy.admin.give")) subs.add("give");
             if (sender.hasPermission("dzeconomy.admin.backup")) subs.add("backup");
+            if (sender.hasPermission("dzeconomy.admin.restore")) subs.add("restore");
+            if (sender.hasPermission("dzeconomy.admin.history")) subs.add("history");
+            if (sender.hasPermission("dzeconomy.admin.supply")) subs.add("supply");
+            if (sender.hasPermission("dzeconomy.admin.tax")) subs.add("tax");
+            if (sender.hasPermission("dzeconomy.admin.audit")) subs.add("audit");
+            if (sender.hasPermission("dzeconomy.admin.purge")) subs.add("purge");
+            if (sender.hasPermission("dzeconomy.admin.payout")) subs.add("payout");
             String input = args[0].toLowerCase();
             for (String sub : subs) {
                 if (sub.startsWith(input)) {
@@ -786,6 +1148,28 @@ public class EconomyCommand implements TabExecutor {
                         }
                     }
                     break;
+                case "history":
+                    if (!sender.hasPermission("dzeconomy.admin.history")) break;
+                    for (Player p : FeatureAdapter.get().getOnlinePlayers()) {
+                        if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) {
+                            completions.add(p.getName());
+                        }
+                    }
+                    break;
+                case "restore":
+                    if (!sender.hasPermission("dzeconomy.admin.restore")) break;
+                    completions.add("list");
+                    for (String snapshot : plugin.getMigrationManager().listSnapshots()) {
+                        if (snapshot.toLowerCase().startsWith(args[1].toLowerCase())) {
+                            completions.add(snapshot);
+                        }
+                    }
+                    break;
+                case "payout":
+                    if (!sender.hasPermission("dzeconomy.admin.payout")) break;
+                    if ("run".startsWith(args[1].toLowerCase())) completions.add("run");
+                    if ("status".startsWith(args[1].toLowerCase())) completions.add("status");
+                    break;
                 case "migrate":
                     if (!sender.hasPermission("dzeconomy.admin.migrate")) break;
                     List<String> storages = Arrays.asList("sqlite", "mysql", "flatfile");
@@ -834,6 +1218,12 @@ public class EconomyCommand implements TabExecutor {
                     completions.add("100");
                     completions.add("500");
                     completions.add("1000");
+                    break;
+                case "history":
+                    if (!sender.hasPermission("dzeconomy.admin.history")) break;
+                    completions.add("1");
+                    completions.add("2");
+                    completions.add("3");
                     break;
             }
         } else if (args.length == 4) {

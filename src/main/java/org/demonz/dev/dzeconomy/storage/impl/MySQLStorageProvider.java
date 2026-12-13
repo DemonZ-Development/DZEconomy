@@ -6,6 +6,8 @@ import org.demonz.dev.dzeconomy.DZEconomy;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
+import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
+import org.demonz.dev.dzeconomy.transaction.TransactionType;
 import org.bukkit.configuration.file.FileConfiguration;
 
 import java.sql.*;
@@ -102,6 +104,22 @@ public class MySQLStorageProvider implements StorageProvider {
             addIndexIfMissing(conn, "dze_players", "idx_dze_players_money", "money_balance");
             addIndexIfMissing(conn, "dze_players", "idx_dze_players_mobcoin", "mobcoin_balance");
             addIndexIfMissing(conn, "dze_players", "idx_dze_players_gem", "gem_balance");
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS dze_transactions (" +
+                "id VARCHAR(36) PRIMARY KEY, " +
+                "player_uuid VARCHAR(36) NOT NULL, " +
+                "counterparty_uuid VARCHAR(36), " +
+                "currency_type VARCHAR(16) NOT NULL, " +
+                "tx_type VARCHAR(32) NOT NULL, " +
+                "amount DOUBLE NOT NULL, " +
+                "balance_after DOUBLE NOT NULL, " +
+                "timestamp BIGINT NOT NULL, " +
+                "detail VARCHAR(255), " +
+                "KEY idx_dze_tx_player (player_uuid, timestamp), " +
+                "KEY idx_dze_tx_time (timestamp), " +
+                "KEY idx_dze_tx_type (tx_type))"
+            );
 
             addColumnIfMissing(conn, "dze_daily_limits", "sent_amount", "DOUBLE DEFAULT 0");
             addColumnIfMissing(conn, "dze_cooldowns", "send_time", "BIGINT DEFAULT 0");
@@ -396,6 +414,138 @@ public class MySQLStorageProvider implements StorageProvider {
             plugin.getLogger().log(Level.SEVERE, "Failed to sum balances for " + currencyKey, e);
             return null;
         }
+    }
+
+    @Override
+    public void logTransactions(java.util.Collection<TransactionRecord> records) {
+        if (records == null || records.isEmpty()) return;
+        try (Connection conn = dataSource.getConnection()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement stmt = conn.prepareStatement(
+                    "INSERT INTO dze_transactions (id, player_uuid, counterparty_uuid, currency_type, tx_type, " +
+                    "amount, balance_after, timestamp, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                for (TransactionRecord record : records) {
+                    stmt.setString(1, record.getId());
+                    stmt.setString(2, record.getPlayer().toString());
+                    stmt.setString(3, record.getCounterparty() != null ? record.getCounterparty().toString() : null);
+                    stmt.setString(4, record.getCurrency().getId());
+                    stmt.setString(5, record.getType().name());
+                    stmt.setDouble(6, record.getAmount());
+                    stmt.setDouble(7, record.getBalanceAfter());
+                    stmt.setLong(8, record.getTimestamp());
+                    stmt.setString(9, record.getDetail());
+                    stmt.addBatch();
+                }
+                stmt.executeBatch();
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to write transaction ledger", e);
+        }
+    }
+
+    @Override
+    public List<TransactionRecord> getTransactions(UUID player, int limit, int offset) {
+        List<TransactionRecord> result = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT * FROM dze_transactions WHERE player_uuid = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?")) {
+            stmt.setString(1, player.toString());
+            stmt.setInt(2, Math.max(1, limit));
+            stmt.setInt(3, Math.max(0, offset));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) result.add(readTransaction(rs));
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to read transaction history for " + player, e);
+        }
+        return result;
+    }
+
+    @Override
+    public List<TransactionRecord> getRecentTransactions(int limit) {
+        List<TransactionRecord> result = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT * FROM dze_transactions ORDER BY timestamp DESC LIMIT ?")) {
+            stmt.setInt(1, Math.max(1, limit));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) result.add(readTransaction(rs));
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to read recent transactions", e);
+        }
+        return result;
+    }
+
+    @Override
+    public long getTransactionCount(UUID player) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT COUNT(*) FROM dze_transactions WHERE player_uuid = ?")) {
+            stmt.setString(1, player.toString());
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0L;
+            }
+        } catch (SQLException e) {
+            return 0L;
+        }
+    }
+
+    @Override
+    public double getTaxCollected(String currencyKey) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT COALESCE(SUM(amount), 0) FROM dze_transactions WHERE tx_type = ? AND currency_type = ?")) {
+            stmt.setString(1, TransactionType.TAX.name());
+            stmt.setString(2, currencyKey);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getDouble(1) : 0.0;
+            }
+        } catch (SQLException e) {
+            return 0.0;
+        }
+    }
+
+    @Override
+    public int purgeTransactions(long beforeTimestamp) {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(
+                     "DELETE FROM dze_transactions WHERE timestamp < ?")) {
+            stmt.setLong(1, beforeTimestamp);
+            return stmt.executeUpdate();
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Failed to purge transactions", e);
+            return -1;
+        }
+    }
+
+    private TransactionRecord readTransaction(ResultSet rs) throws SQLException {
+        UUID counterparty = rs.getString("counterparty_uuid") != null
+                ? UUID.fromString(rs.getString("counterparty_uuid")) : null;
+        TransactionType type;
+        try {
+            type = TransactionType.valueOf(rs.getString("tx_type"));
+        } catch (IllegalArgumentException e) {
+            type = TransactionType.PLUGIN;
+        }
+        CurrencyType currency = CurrencyType.fromString(rs.getString("currency_type"));
+        return new TransactionRecord(
+                rs.getString("id"),
+                rs.getLong("timestamp"),
+                UUID.fromString(rs.getString("player_uuid")),
+                counterparty,
+                currency != null ? currency : CurrencyType.MONEY,
+                type,
+                rs.getDouble("amount"),
+                rs.getDouble("balance_after"),
+                rs.getString("detail")
+        );
     }
 
     @Override

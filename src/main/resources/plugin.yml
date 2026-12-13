@@ -16,20 +16,28 @@ softdepend:
 commands:
   money:
     description: Manage your money balance
-    usage: /<command> [balance|send|request|accept|deny|add|remove|set|top]
+    usage: /<command> [balance|send|request|accept|deny|history|wallet|top|help]
     aliases: [bal, balance]
   mobcoin:
     description: Manage your MobCoin balance
-    usage: /<command> [balance|send|request|accept|deny|add|remove|set|top]
+    usage: /<command> [balance|send|request|accept|deny|history|wallet|top|help]
     aliases: [mobcoins, mc]
   gem:
     description: Manage your Gem balance
-    usage: /<command> [balance|send|request|accept|deny|add|remove|set|top]
+    usage: /<command> [balance|send|request|accept|deny|history|wallet|top|help]
     aliases: [gems]
   economy:
     description: Admin economy commands
-    usage: /<command> [info|reload|version|convert|migrate|status|baltop|payall|backup|credits]
+    usage: /<command> [info|reload|version|convert|migrate|status|baltop|history|supply|tax|audit|purge|payout|restore|payall|backup|credits]
     aliases: [econ, dzeconomy, dze]
+  bank:
+    description: Create and manage shared bank accounts
+    usage: /<command> [create|delete|list|balance|deposit|withdraw|addmember|removemember|info|help]
+    aliases: [banks]
+  wallet:
+    description: Open your wallet overview
+    usage: /<command>
+    aliases: [walletgui]
 
 permissions:
   dzeconomy.money.balance:
@@ -52,6 +60,15 @@ permissions:
     default: true
   dzeconomy.money.top:
     description: View money leaderboard
+    default: true
+  dzeconomy.money.history:
+    description: View your money transaction history
+    default: true
+  dzeconomy.money.history.others:
+    description: View other players' money transaction history
+    default: op
+  dzeconomy.money.wallet:
+    description: Open the wallet GUI from /money
     default: true
   dzeconomy.money.add:
     description: Add money to a player
@@ -83,6 +100,15 @@ permissions:
   dzeconomy.mobcoin.top:
     description: View MobCoin leaderboard
     default: true
+  dzeconomy.mobcoin.history:
+    description: View your MobCoin transaction history
+    default: true
+  dzeconomy.mobcoin.history.others:
+    description: View other players' MobCoin transaction history
+    default: op
+  dzeconomy.mobcoin.wallet:
+    description: Open the wallet GUI from /mobcoin
+    default: true
   dzeconomy.mobcoin.add:
     description: Add MobCoins to a player
     default: op
@@ -113,6 +139,15 @@ permissions:
   dzeconomy.gem.top:
     description: View Gem leaderboard
     default: true
+  dzeconomy.gem.history:
+    description: View your Gem transaction history
+    default: true
+  dzeconomy.gem.history.others:
+    description: View other players' Gem transaction history
+    default: op
+  dzeconomy.gem.wallet:
+    description: Open the wallet GUI from /gem
+    default: true
   dzeconomy.gem.add:
     description: Add Gems to a player
     default: op
@@ -125,6 +160,27 @@ permissions:
   dzeconomy.economy.info:
     description: View plugin info
     default: true
+  dzeconomy.wallet:
+    description: Open the wallet overview GUI
+    default: true
+  dzeconomy.bank:
+    description: Use bank commands
+    default: true
+  dzeconomy.bank.create:
+    description: Create bank accounts
+    default: true
+  dzeconomy.bank.delete:
+    description: Delete your own bank accounts
+    default: true
+  dzeconomy.bank.deposit:
+    description: Deposit into bank accounts
+    default: true
+  dzeconomy.bank.withdraw:
+    description: Withdraw from bank accounts
+    default: true
+  dzeconomy.bank.admin:
+    description: Manage any bank account
+    default: op
   dzeconomy.admin:
     description: Access all admin commands
     default: op
@@ -139,6 +195,13 @@ permissions:
       dzeconomy.admin.give: true
       dzeconomy.admin.update: true
       dzeconomy.admin.backup: true
+      dzeconomy.admin.restore: true
+      dzeconomy.admin.history: true
+      dzeconomy.admin.supply: true
+      dzeconomy.admin.tax: true
+      dzeconomy.admin.audit: true
+      dzeconomy.admin.purge: true
+      dzeconomy.admin.payout: true
   dzeconomy.admin.reload:
     description: Reload plugin configuration
     default: op
@@ -168,4 +231,25 @@ permissions:
     default: op
   dzeconomy.admin.backup:
     description: Create data backup
+    default: op
+  dzeconomy.admin.restore:
+    description: Restore an economy balance snapshot
+    default: op
+  dzeconomy.admin.history:
+    description: View any player's transaction history
+    default: op
+  dzeconomy.admin.supply:
+    description: View the currency supply report
+    default: op
+  dzeconomy.admin.tax:
+    description: View the collected tax report
+    default: op
+  dzeconomy.admin.audit:
+    description: View the permission and administrative audit
+    default: op
+  dzeconomy.admin.purge:
+    description: Purge old transaction ledger entries
+    default: op
+  dzeconomy.admin.payout:
+    description: Run or inspect recurring payouts
     default: op

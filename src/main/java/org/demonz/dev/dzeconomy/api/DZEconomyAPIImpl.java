@@ -44,21 +44,21 @@ public class DZEconomyAPIImpl implements DZEconomyAPI {
     public boolean addCurrency(@NotNull UUID uuid, @NotNull CurrencyType type, double amount) {
         if (amount < 0) return false;
         CurrencyManager cm = getPlugin().getCurrencyManager();
-        return cm.addBalance(uuid, type, amount);
+        return cm.addBalance(uuid, type, amount, org.demonz.dev.dzeconomy.transaction.TransactionType.API);
     }
     
     @Override
     public boolean removeCurrency(@NotNull UUID uuid, @NotNull CurrencyType type, double amount) {
         if (amount < 0) return false;
         CurrencyManager cm = getPlugin().getCurrencyManager();
-        return cm.removeBalance(uuid, type, amount);
+        return cm.removeBalance(uuid, type, amount, org.demonz.dev.dzeconomy.transaction.TransactionType.API);
     }
     
     @Override
     public boolean setCurrency(@NotNull UUID uuid, @NotNull CurrencyType type, double amount) {
         if (amount < 0) return false;
         CurrencyManager cm = getPlugin().getCurrencyManager();
-        return cm.setBalance(uuid, type, amount);
+        return cm.setBalance(uuid, type, amount, org.demonz.dev.dzeconomy.transaction.TransactionType.API);
     }
     
     @Override

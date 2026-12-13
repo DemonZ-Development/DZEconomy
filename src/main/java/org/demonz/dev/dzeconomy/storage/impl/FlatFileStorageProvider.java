@@ -4,6 +4,8 @@ import org.demonz.dev.dzeconomy.DZEconomy;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
+import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
+import org.demonz.dev.dzeconomy.transaction.TransactionType;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
@@ -20,6 +22,9 @@ public class FlatFileStorageProvider implements StorageProvider {
     
     private final Map<UUID, Map<String, Double>> allBalancesCache = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile boolean initialLoaded = false;
+
+    private final List<TransactionRecord> ledger = Collections.synchronizedList(new ArrayList<>());
+    private volatile boolean ledgerLoaded = false;
     
     public FlatFileStorageProvider(DZEconomy plugin) {
         this.plugin = plugin;
@@ -294,9 +299,165 @@ public class FlatFileStorageProvider implements StorageProvider {
         return new ArrayList<>(list.subList(0, limit));
     }
 
+    private File getLedgerFile() {
+        return new File(plugin.getDataFolder(), "transactions.yml");
+    }
+
+    private void ensureLedgerLoaded() {
+        if (ledgerLoaded) return;
+        synchronized (this) {
+            if (ledgerLoaded) return;
+            File file = getLedgerFile();
+            if (file.exists()) {
+                YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+                for (Map<?, ?> map : yaml.getMapList("transactions")) {
+                    try {
+                        TransactionRecord record = new TransactionRecord(
+                                String.valueOf(map.get("id")),
+                                ((Number) map.get("timestamp")).longValue(),
+                                UUID.fromString(String.valueOf(map.get("player"))),
+                                map.get("counterparty") != null
+                                        ? UUID.fromString(String.valueOf(map.get("counterparty"))) : null,
+                                CurrencyType.fromString(String.valueOf(map.get("currency"))),
+                                TransactionType.valueOf(String.valueOf(map.get("type"))),
+                                ((Number) map.get("amount")).doubleValue(),
+                                ((Number) map.get("balance-after")).doubleValue(),
+                                map.get("detail") != null ? String.valueOf(map.get("detail")) : ""
+                        );
+                        ledger.add(record);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            ledgerLoaded = true;
+        }
+    }
+
+    private void saveLedger() {
+        YamlConfiguration yaml = new YamlConfiguration();
+        List<Map<String, Object>> serialized = new ArrayList<>();
+        synchronized (ledger) {
+            for (TransactionRecord record : ledger) {
+                Map<String, Object> map = new LinkedHashMap<>();
+                map.put("id", record.getId());
+                map.put("timestamp", record.getTimestamp());
+                map.put("player", record.getPlayer().toString());
+                map.put("counterparty", record.getCounterparty() != null ? record.getCounterparty().toString() : null);
+                map.put("currency", record.getCurrency().getId());
+                map.put("type", record.getType().name());
+                map.put("amount", record.getAmount());
+                map.put("balance-after", record.getBalanceAfter());
+                map.put("detail", record.getDetail());
+                serialized.add(map);
+            }
+        }
+        yaml.set("transactions", serialized);
+        File file = getLedgerFile();
+        File temp = new File(plugin.getDataFolder(), "transactions.yml.tmp");
+        try {
+            yaml.save(temp);
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to save transaction ledger", e);
+        }
+    }
+
+    @Override
+    public void logTransactions(java.util.Collection<TransactionRecord> records) {
+        if (records == null || records.isEmpty()) return;
+        ensureLedgerLoaded();
+        synchronized (ledger) {
+            ledger.addAll(records);
+            int max = Math.max(100, plugin.getConfigManager().getConfig()
+                    .getInt("transactions.max-flatfile-entries", 10000));
+            while (ledger.size() > max) {
+                ledger.remove(0);
+            }
+        }
+        saveLedger();
+    }
+
+    @Override
+    public List<TransactionRecord> getTransactions(UUID player, int limit, int offset) {
+        ensureLedgerLoaded();
+        List<TransactionRecord> matches = new ArrayList<>();
+        synchronized (ledger) {
+            for (int i = ledger.size() - 1; i >= 0; i--) {
+                TransactionRecord record = ledger.get(i);
+                if (record.getPlayer().equals(player)) {
+                    matches.add(record);
+                }
+            }
+        }
+        int from = Math.min(Math.max(0, offset), matches.size());
+        int to = Math.min(matches.size(), from + Math.max(1, limit));
+        return new ArrayList<>(matches.subList(from, to));
+    }
+
+    @Override
+    public List<TransactionRecord> getRecentTransactions(int limit) {
+        ensureLedgerLoaded();
+        List<TransactionRecord> result = new ArrayList<>();
+        synchronized (ledger) {
+            for (int i = ledger.size() - 1; i >= 0 && result.size() < limit; i--) {
+                result.add(ledger.get(i));
+            }
+        }
+        return result;
+    }
+
+    @Override
+    public long getTransactionCount(UUID player) {
+        ensureLedgerLoaded();
+        long count = 0;
+        synchronized (ledger) {
+            for (TransactionRecord record : ledger) {
+                if (record.getPlayer().equals(player)) count++;
+            }
+        }
+        return count;
+    }
+
+    @Override
+    public double getTaxCollected(String currencyKey) {
+        ensureLedgerLoaded();
+        double total = 0;
+        synchronized (ledger) {
+            for (TransactionRecord record : ledger) {
+                if (record.getType() == TransactionType.TAX
+                        && record.getCurrency().getId().equalsIgnoreCase(currencyKey)) {
+                    total += record.getAmount();
+                }
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public int purgeTransactions(long beforeTimestamp) {
+        ensureLedgerLoaded();
+        int removed;
+        synchronized (ledger) {
+            int before = ledger.size();
+            ledger.removeIf(record -> record.getTimestamp() < beforeTimestamp);
+            removed = before - ledger.size();
+        }
+        if (removed > 0) saveLedger();
+        return removed;
+    }
+
     @Override
     public void close() {
+        if (ledgerLoaded) {
+            saveLedger();
+        }
         allBalancesCache.clear();
+        ledger.clear();
         initialLoaded = false;
+        ledgerLoaded = false;
     }
 }

@@ -1,0 +1,78 @@
+# ╔══════════════════════════════════════════════════════════════╗
+# ║              DZEconomy - Spanish Translation                ║
+# ║                                                              ║
+# ║  Set `language: es` in config.yml to enable this overlay.    ║
+# ║  Any key missing here falls back to messages.yml.           ║
+# ╚══════════════════════════════════════════════════════════════╝
+
+prefix: "&8[&6DZEconomy&8] &r"
+
+balance:
+  self: "&aTu saldo de {currency}&7: &e{symbol}{amount}"
+  others: "&aSaldo de {currency} de {name}&7: &e{symbol}{amount}"
+
+send:
+  sender: "&aEnviaste &e{symbol}{amount} {currency} &aa &f{receiver}&7. &8(Nuevo saldo: {symbol}{balance})"
+  receiver: "&aRecibiste &e{symbol}{amount} {currency} &ade &f{sender}&7. &8(Nuevo saldo: {symbol}{balance})"
+  offline: "&aEnviaste &e{symbol}{amount} {currency} &aal jugador desconectado &f{player}&a."
+
+request:
+  sent: "&aSolicitud enviada a &f{target} &apor &e{symbol}{amount} {currency}&7. &8(Expira en {timeout}s)"
+  received: "&f{sender} &asolicita &e{symbol}{amount} {currency}&a. &7Usa &a/{command} accept {sender} &7o &c/{command} deny {sender}"
+  accepted-sender: "&a{target} &aaceptó tu solicitud de &e{symbol}{amount} {currency}&7."
+  accepted-target: "&aAceptaste la solicitud de &f{sender} &apor &e{symbol}{amount} {currency}&7."
+  denied-sender: "&c{target} &crechazó tu solicitud de &e{symbol}{amount} {currency}&7."
+  denied-target: "&cRechazaste la solicitud de &f{sender} &cde &e{symbol}{amount} {currency}&7."
+  expired: "&cTu solicitud de &e{symbol}{amount} {currency} &ca &f{target} &cha expirado."
+  expired-target: "&cLa solicitud de &f{sender} &cha expirado."
+  not-found: "&cSolicitud no encontrada. Puede haber expirado."
+
+error:
+  no-permission: "&cNo tienes permiso para hacer eso. &7({permission})"
+  player-not-found: "&cJugador &f{name} &cno encontrado. ¿Ha entrado antes al servidor?"
+  insufficient-funds: "&cNo tienes suficientes {currency}. &7(Saldo: {symbol}{amount})"
+  invalid-amount: "&cCantidad inválida. Debe ser un número positivo."
+  below-minimum: "&cLa cantidad debe ser al menos &e{symbol}{min} {currency}&c."
+  above-maximum: "&cLa cantidad supera el límite máximo de &e{symbol}{max} {currency}&c."
+  daily-limit-reached: "&cHas alcanzado tu límite diario de {currency}. &7(Límite: {symbol}{limit}, Restante: {symbol}{remaining})"
+  cooldown: "&cEspera &e{cooldown}s &cantes de transferir {currency} otra vez."
+  combat-tagged: "&cNo puedes hacer eso en combate. &7({time}s restantes)"
+  cannot-send-self: "&cNo puedes enviarte {currency} a ti mismo."
+  currency-disabled: "&cLa moneda {currency} está desactivada."
+  console-only-player: "&cEste comando solo puede usarlo un jugador."
+  unknown-subcommand: "&cSubcomando desconocido. Usa &e/{command} help &cpara ver la lista."
+  invalid-page: "&cNúmero de página inválido: &f{input}"
+
+economy:
+  reload:
+    success: "&a¡Configuración recargada correctamente!"
+    failed: "&cNo se pudo recargar la configuración. Revisa la consola."
+  payall:
+    success: "&aPagaste &e{symbol}{amount} {currency} &aa &f{count} &ajugadores."
+    broadcast: "&aRecibiste &e{symbol}{amount} {currency} &ade un pago del servidor."
+  history:
+    usage: "&cUso: &e/economy history <jugador> [página]"
+  purge:
+    usage: "&cUso: &e/economy purge <días> confirm"
+
+history:
+  disabled: "&cEl historial de transacciones está desactivado en este servidor."
+
+wallet:
+  disabled: "&cLa interfaz de cartera está desactivada en este servidor."
+
+bank:
+  disabled: "&cLas cuentas bancarias están desactivadas en este servidor."
+  created: "&aBanco &e{bank} &acreado."
+  balance: "&e{bank} &7saldo: &a{symbol}{amount}"
+  list-empty: "&7No eres miembro de ningún banco. &eUsa /bank create <nombre> &7para crear uno."
+  insufficient: "&cEl banco (o tu cartera) no tiene fondos suficientes."
+  balance-limit: "&cTu cartera ya está en el saldo máximo para esa moneda."
+  not-found: "&cNo se encontró el banco &f{bank}&c."
+
+payouts:
+  received: "&a¡Recibiste un pago de &e{symbol}{amount} {currency}&a!"
+
+welcome:
+  first-join: "&a¡Bienvenido &f{name} &aal servidor! Empezaste con &e{money} Money&a, &e{mobcoins} MobCoins &7y &e{gems} Gems&a."
+  returning: "&a¡Bienvenido de nuevo, &f{name}&a! Tus saldos están listos."

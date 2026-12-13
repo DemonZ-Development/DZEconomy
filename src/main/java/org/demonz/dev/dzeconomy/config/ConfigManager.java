@@ -39,6 +39,27 @@ public class ConfigManager {
         ranks = loadConfig("ranks.yml");
         mobRewards = loadConfig("mob-rewards.yml");
         messages = loadConfig("messages.yml");
+
+        String language = config.getString("language", "en");
+        if (language != null && !language.equalsIgnoreCase("en")) {
+            String resource = "messages_" + language.toLowerCase() + ".yml";
+            File languageFile = new File(plugin.getDataFolder(), resource);
+            if (!languageFile.exists() && plugin.getResource(resource) != null) {
+                try {
+                    plugin.saveResource(resource, false);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            if (languageFile.exists() && plugin.getResource(resource) != null) {
+                FileConfiguration translated = loadConfig(resource);
+                translated.setDefaults(messages);
+                messages = translated;
+            } else {
+                plugin.getLogger().warning("Language '" + language
+                        + "' has no messages_" + language.toLowerCase()
+                        + ".yml bundled; using messages.yml.");
+            }
+        }
     }
     
     private FileConfiguration loadConfig(String fileName) {
@@ -87,8 +108,10 @@ public class ConfigManager {
             case "mob-rewards.yml":
                 mobRewardsFile = file;
                 break;
-            case "messages.yml":
-                messagesFile = file;
+            default:
+                if (fileName.startsWith("messages")) {
+                    messagesFile = file;
+                }
                 break;
         }
         

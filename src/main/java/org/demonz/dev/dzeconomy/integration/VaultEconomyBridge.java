@@ -1,6 +1,8 @@
 package org.demonz.dev.dzeconomy.integration;
 
 import org.demonz.dev.dzeconomy.DZEconomy;
+import org.demonz.dev.dzeconomy.bank.Bank;
+import org.demonz.dev.dzeconomy.bank.BankManager;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
@@ -44,7 +46,7 @@ public class VaultEconomyBridge implements Economy {
 
     @Override
     public boolean hasBankSupport() {
-        return false;
+        return economy().getBankManager() != null && economy().getBankManager().isEnabled();
     }
 
     private boolean moneyEnabled() {
@@ -221,62 +223,170 @@ public class VaultEconomyBridge implements Economy {
 
     @Override
     public EconomyResponse createBank(String name, String player) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        if (player == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Unknown player");
+        }
+        return createBank(name, economy().getServer().getOfflinePlayer(player));
     }
 
     @Override
     public EconomyResponse createBank(String name, OfflinePlayer player) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        if (player == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Unknown player");
+        }
+        BankManager.Result result = banks.createBank(name, player.getUniqueId());
+        if (result == BankManager.Result.SUCCESS) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.SUCCESS, null);
+        }
+        return bankFailure(result);
     }
 
     @Override
     public EconomyResponse deleteBank(String name) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        Bank bank = banks.getBank(name);
+        if (bank == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Bank not found");
+        }
+        BankManager.Result result = banks.deleteBank(name, bank.getOwner(), true);
+        if (result == BankManager.Result.SUCCESS) {
+            return new EconomyResponse(bank.getBalance(), 0, EconomyResponse.ResponseType.SUCCESS, null);
+        }
+        return bankFailure(result);
     }
 
     @Override
     public EconomyResponse bankBalance(String name) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        Bank bank = banks.getBank(name);
+        if (bank == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Bank not found");
+        }
+        return new EconomyResponse(bank.getBalance(), bank.getBalance(), EconomyResponse.ResponseType.SUCCESS, null);
     }
 
     @Override
     public EconomyResponse bankHas(String name, double amount) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        EconomyResponse balance = bankBalance(name);
+        if (balance.type != EconomyResponse.ResponseType.SUCCESS) {
+            return balance;
+        }
+        if (balance.balance < amount) {
+            return new EconomyResponse(0, balance.balance, EconomyResponse.ResponseType.FAILURE, "Insufficient bank funds");
+        }
+        return new EconomyResponse(amount, balance.balance, EconomyResponse.ResponseType.SUCCESS, null);
     }
 
     @Override
     public EconomyResponse bankWithdraw(String name, double amount) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        BankManager.Result result = banks.bankWithdrawRaw(name, amount);
+        if (result != BankManager.Result.SUCCESS) {
+            return bankFailure(result);
+        }
+        Bank bank = banks.getBank(name);
+        return new EconomyResponse(amount, bank != null ? bank.getBalance() : 0,
+                EconomyResponse.ResponseType.SUCCESS, null);
     }
 
     @Override
     public EconomyResponse bankDeposit(String name, double amount) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        BankManager.Result result = banks.bankDepositRaw(name, amount);
+        if (result != BankManager.Result.SUCCESS) {
+            return bankFailure(result);
+        }
+        Bank bank = banks.getBank(name);
+        return new EconomyResponse(amount, bank != null ? bank.getBalance() : 0,
+                EconomyResponse.ResponseType.SUCCESS, null);
     }
 
     @Override
     public List<String> getBanks() {
-        return Collections.emptyList();
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) return Collections.emptyList();
+        return banks.getBankNames();
     }
 
     @Override
     public EconomyResponse isBankOwner(String name, String playerName) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        if (playerName == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Unknown player");
+        }
+        return isBankOwner(name, economy().getServer().getOfflinePlayer(playerName));
     }
 
     @Override
     public EconomyResponse isBankOwner(String name, OfflinePlayer player) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        Bank bank = banks.getBank(name);
+        if (bank == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Bank not found");
+        }
+        boolean owner = player != null && bank.isOwner(player.getUniqueId());
+        return new EconomyResponse(0, bank.getBalance(),
+                owner ? EconomyResponse.ResponseType.SUCCESS : EconomyResponse.ResponseType.FAILURE,
+                owner ? null : "Not the bank owner");
     }
 
     @Override
     public EconomyResponse isBankMember(String name, String playerName) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        if (playerName == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Unknown player");
+        }
+        return isBankMember(name, economy().getServer().getOfflinePlayer(playerName));
     }
 
     @Override
     public EconomyResponse isBankMember(String name, OfflinePlayer player) {
-        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        BankManager banks = economy().getBankManager();
+        if (banks == null || !banks.isEnabled()) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.NOT_IMPLEMENTED, BANK_NOT_SUPPORTED);
+        }
+        Bank bank = banks.getBank(name);
+        if (bank == null) {
+            return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, "Bank not found");
+        }
+        boolean member = player != null && bank.isMember(player.getUniqueId());
+        return new EconomyResponse(0, bank.getBalance(),
+                member ? EconomyResponse.ResponseType.SUCCESS : EconomyResponse.ResponseType.FAILURE,
+                member ? null : "Not a bank member");
+    }
+
+    private EconomyResponse bankFailure(BankManager.Result result) {
+        String message = switch (result) {
+            case DISABLED -> BANK_NOT_SUPPORTED;
+            case EXISTS -> "Bank already exists";
+            case NOT_FOUND -> "Bank not found";
+            case NOT_OWNER -> "Only the bank owner can do that";
+            case NOT_MEMBER -> "Not a bank member";
+            case LIMIT_REACHED -> "Bank limit reached";
+            case INSUFFICIENT_FUNDS -> "Insufficient funds";
+            case INVALID_NAME -> "Invalid bank name or amount";
+            case MEMBER_EXISTS -> "Player is already a member";
+            case OWNER_CANNOT_LEAVE -> "The owner cannot leave the bank";
+            default -> "Bank operation failed";
+        };
+        return new EconomyResponse(0, 0, EconomyResponse.ResponseType.FAILURE, message);
     }
 
     @Override

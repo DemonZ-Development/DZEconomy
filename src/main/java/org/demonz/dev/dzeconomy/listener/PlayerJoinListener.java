@@ -59,13 +59,13 @@ public class PlayerJoinListener implements Listener {
             double startingGems = config.getConfig().getDouble("currencies.gem.starting-balance", 0);
 
             if (startingBalance > 0) {
-                cm.addBalance(uuid, CurrencyType.MONEY, startingBalance);
+                cm.addBalance(uuid, CurrencyType.MONEY, startingBalance, org.demonz.dev.dzeconomy.transaction.TransactionType.STARTING_BALANCE);
             }
             if (startingMobcoins > 0) {
-                cm.addBalance(uuid, CurrencyType.MOBCOIN, startingMobcoins);
+                cm.addBalance(uuid, CurrencyType.MOBCOIN, startingMobcoins, org.demonz.dev.dzeconomy.transaction.TransactionType.STARTING_BALANCE);
             }
             if (startingGems > 0) {
-                cm.addBalance(uuid, CurrencyType.GEM, startingGems);
+                cm.addBalance(uuid, CurrencyType.GEM, startingGems, org.demonz.dev.dzeconomy.transaction.TransactionType.STARTING_BALANCE);
             }
 
             if (config.getConfig().getBoolean("welcome-message.enabled", true)) {

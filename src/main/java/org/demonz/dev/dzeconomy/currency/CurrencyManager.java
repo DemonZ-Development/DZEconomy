@@ -3,7 +3,10 @@ package org.demonz.dev.dzeconomy.currency;
 import org.demonz.dev.dzeconomy.DZEconomy;
 import org.demonz.dev.dzeconomy.data.CurrencyRequest;
 import org.demonz.dev.dzeconomy.data.PlayerData;
+import org.demonz.dev.dzeconomy.event.BalanceChangeEvent;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
+import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
+import org.demonz.dev.dzeconomy.transaction.TransactionType;
 import org.demonz.dev.dzeconomy.util.MoneyUtil;
 
 import org.bukkit.Bukkit;
@@ -43,6 +46,26 @@ public class CurrencyManager {
     
     private ReentrantLock getLock(UUID uuid) {
         return playerLocks.computeIfAbsent(uuid, k -> new ReentrantLock());
+    }
+
+    private boolean fireBalanceChange(UUID uuid, CurrencyType type, double oldBalance,
+                                      double newBalance, double delta, TransactionType reason) {
+        if (delta == 0.0) return true;
+        try {
+            BalanceChangeEvent event = new BalanceChangeEvent(uuid, type, oldBalance, newBalance, delta, reason);
+            Bukkit.getPluginManager().callEvent(event);
+            return !event.isCancelled();
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "A plugin threw while handling a balance change event", e);
+            return true;
+        }
+    }
+
+    private void logTransaction(UUID uuid, UUID counterparty, CurrencyType type, TransactionType reason,
+                                double amount, double balanceAfter, String detail) {
+        if (plugin.getTransactionManager() == null) return;
+        plugin.getTransactionManager().record(TransactionRecord.create(
+                uuid, counterparty, type, reason, amount, balanceAfter, detail));
     }
 
     public int getDecimalPlaces(CurrencyType type) {
@@ -144,18 +167,31 @@ public class CurrencyManager {
     }
     
     public boolean addBalance(UUID uuid, CurrencyType type, double amount) {
+        return addBalance(uuid, type, amount, TransactionType.PLUGIN);
+    }
+
+    public boolean addBalance(UUID uuid, CurrencyType type, double amount, TransactionType reason) {
         if (Double.isNaN(amount) || Double.isInfinite(amount) || amount < 0) return false;
         int scale = getDecimalPlaces(type);
         double maxBalance = getMaxBalance(type);
+        final boolean[] success = {false};
         withLock(uuid, () -> {
             PlayerData data = loadPlayerData(uuid);
-            double result = MoneyUtil.add(data.getBalance(type), amount, scale);
+            double oldBalance = data.getBalance(type);
+            double result = MoneyUtil.add(oldBalance, amount, scale);
             if (maxBalance >= 0 && result > maxBalance) {
                 result = MoneyUtil.round(maxBalance, scale);
             }
+            if (!fireBalanceChange(uuid, type, oldBalance, result, result - oldBalance, reason)) {
+                return;
+            }
             data.setBalance(type, result);
+            if (result != oldBalance) {
+                logTransaction(uuid, null, type, reason, result - oldBalance, result, "balance add");
+            }
+            success[0] = true;
         });
-        return true;
+        return success[0];
     }
 
     /**
@@ -213,6 +249,10 @@ public class CurrencyManager {
     }
     
     public boolean removeBalance(UUID uuid, CurrencyType type, double amount) {
+        return removeBalance(uuid, type, amount, TransactionType.PLUGIN);
+    }
+
+    public boolean removeBalance(UUID uuid, CurrencyType type, double amount, TransactionType reason) {
         if (Double.isNaN(amount) || Double.isInfinite(amount) || amount < 0) return false;
         int scale = getDecimalPlaces(type);
         final boolean[] result = {false};
@@ -220,7 +260,14 @@ public class CurrencyManager {
             PlayerData data = loadPlayerData(uuid);
             double balance = data.getBalance(type);
             if (MoneyUtil.compare(balance, amount) >= 0) {
-                data.setBalance(type, MoneyUtil.subtract(balance, amount, scale));
+                double newBalance = MoneyUtil.subtract(balance, amount, scale);
+                if (!fireBalanceChange(uuid, type, balance, newBalance, -amount, reason)) {
+                    return;
+                }
+                data.setBalance(type, newBalance);
+                if (amount != 0) {
+                    logTransaction(uuid, null, type, reason, -amount, newBalance, "balance remove");
+                }
                 result[0] = true;
             }
         });
@@ -228,13 +275,28 @@ public class CurrencyManager {
     }
     
     public boolean setBalance(UUID uuid, CurrencyType type, double amount) {
+        return setBalance(uuid, type, amount, TransactionType.ADMIN_SET);
+    }
+
+    public boolean setBalance(UUID uuid, CurrencyType type, double amount, TransactionType reason) {
         if (Double.isNaN(amount) || Double.isInfinite(amount) || amount < 0) return false;
         int scale = getDecimalPlaces(type);
+        final boolean[] success = {false};
         withLock(uuid, () -> {
             PlayerData data = loadPlayerData(uuid);
-            data.setBalance(type, MoneyUtil.round(amount, scale));
+            double oldBalance = data.getBalance(type);
+            double rounded = MoneyUtil.round(amount, scale);
+            if (!fireBalanceChange(uuid, type, oldBalance, rounded, rounded - oldBalance, reason)) {
+                return;
+            }
+            data.setBalance(type, rounded);
+            if (rounded != oldBalance) {
+                logTransaction(uuid, null, type, reason, rounded - oldBalance, rounded,
+                        "set from " + formatAmount(type, oldBalance));
+            }
+            success[0] = true;
         });
-        return true;
+        return success[0];
     }
     
     public double getBalance(UUID uuid, CurrencyType type) {
@@ -275,11 +337,26 @@ public class CurrencyManager {
                 taxRate = Math.max(0.0, Math.min(1.0, taxRate));
                 double tax = MoneyUtil.multiply(amount, taxRate, scale);
                 double received = MoneyUtil.subtract(amount, tax, scale);
-                
-                fromData.setBalance(type, MoneyUtil.subtract(fromData.getBalance(type), amount, scale));
-                toData.setBalance(type, MoneyUtil.add(toData.getBalance(type), received, scale));
+
+                double fromOld = fromData.getBalance(type);
+                double toOld = toData.getBalance(type);
+                double fromNew = MoneyUtil.subtract(fromOld, amount, scale);
+                double toNew = MoneyUtil.add(toOld, received, scale);
+                if (!fireBalanceChange(from, type, fromOld, fromNew, -amount, TransactionType.TRANSFER)
+                        || !fireBalanceChange(to, type, toOld, toNew, received, TransactionType.TRANSFER)) {
+                    return false;
+                }
+
+                fromData.setBalance(type, fromNew);
+                toData.setBalance(type, toNew);
                 fromData.addMoneySent(type, amount);
                 toData.addMoneyReceived(type, received);
+
+                logTransaction(from, to, type, TransactionType.TRANSFER, -amount, fromNew, "transfer out");
+                logTransaction(to, from, type, TransactionType.TRANSFER, received, toNew, "transfer in");
+                if (tax > 0) {
+                    logTransaction(from, to, type, TransactionType.TAX, tax, fromNew, "transfer tax");
+                }
                 
                 return true;
             } finally {
@@ -318,11 +395,26 @@ public class CurrencyManager {
                 taxRate = Math.max(0.0, Math.min(1.0, taxRate));
                 double tax = MoneyUtil.multiply(amount, taxRate, scale);
                 double received = MoneyUtil.subtract(amount, tax, scale);
-                
-                fromData.setBalance(type, MoneyUtil.subtract(fromData.getBalance(type), amount, scale));
-                toData.setBalance(type, MoneyUtil.add(toData.getBalance(type), received, scale));
+
+                double fromOld = fromData.getBalance(type);
+                double toOld = toData.getBalance(type);
+                double fromNew = MoneyUtil.subtract(fromOld, amount, scale);
+                double toNew = MoneyUtil.add(toOld, received, scale);
+                if (!fireBalanceChange(from, type, fromOld, fromNew, -amount, TransactionType.TRANSFER)
+                        || !fireBalanceChange(to, type, toOld, toNew, received, TransactionType.TRANSFER)) {
+                    return false;
+                }
+
+                fromData.setBalance(type, fromNew);
+                toData.setBalance(type, toNew);
                 fromData.addMoneySent(type, amount);
                 toData.addMoneyReceived(type, received);
+
+                logTransaction(from, to, type, TransactionType.TRANSFER, -amount, fromNew, "transfer out");
+                logTransaction(to, from, type, TransactionType.TRANSFER, received, toNew, "transfer in");
+                if (tax > 0) {
+                    logTransaction(from, to, type, TransactionType.TAX, tax, fromNew, "transfer tax");
+                }
                 
                 if (dailyLimit > 0) {
                     fromData.addDailySent(type, amount);
@@ -356,11 +448,23 @@ public class CurrencyManager {
 
                 if (MoneyUtil.compare(fromData.getBalance(type), amount) < 0) return false;
 
-                fromData.setBalance(type, MoneyUtil.subtract(fromData.getBalance(type), amount, scale));
-                toData.setBalance(type, MoneyUtil.add(toData.getBalance(type), amount, scale));
+                double fromOld = fromData.getBalance(type);
+                double toOld = toData.getBalance(type);
+                double fromNew = MoneyUtil.subtract(fromOld, amount, scale);
+                double toNew = MoneyUtil.add(toOld, amount, scale);
+                if (!fireBalanceChange(from, type, fromOld, fromNew, -amount, TransactionType.TRANSFER)
+                        || !fireBalanceChange(to, type, toOld, toNew, amount, TransactionType.TRANSFER)) {
+                    return false;
+                }
+
+                fromData.setBalance(type, fromNew);
+                toData.setBalance(type, toNew);
 
                 fromData.addMoneySent(type, amount);
                 toData.addMoneyReceived(type, amount);
+
+                logTransaction(from, to, type, TransactionType.TRANSFER, -amount, fromNew, "transfer out");
+                logTransaction(to, from, type, TransactionType.TRANSFER, amount, toNew, "transfer in");
 
                 return true;
             } finally {
@@ -390,9 +494,25 @@ public class CurrencyManager {
             double fee = MoneyUtil.multiply(converted, feePercent / 100.0, scale);
             double received = MoneyUtil.subtract(converted, fee, scale);
             if (received <= 0) return;
-            
-            data.setBalance(from, MoneyUtil.subtract(data.getBalance(from), amount, getDecimalPlaces(from)));
-            data.setBalance(to, MoneyUtil.add(data.getBalance(to), received, scale));
+
+            double oldFrom = data.getBalance(from);
+            double oldTo = data.getBalance(to);
+            double newFrom = MoneyUtil.subtract(oldFrom, amount, getDecimalPlaces(from));
+            double newTo = MoneyUtil.add(oldTo, received, scale);
+            if (!fireBalanceChange(uuid, from, oldFrom, newFrom, -amount, TransactionType.CONVERT)
+                    || !fireBalanceChange(uuid, to, oldTo, newTo, received, TransactionType.CONVERT)) {
+                return;
+            }
+
+            data.setBalance(from, newFrom);
+            data.setBalance(to, newTo);
+            logTransaction(uuid, null, from, TransactionType.CONVERT, -amount, newFrom,
+                    "convert to " + to.getId());
+            logTransaction(uuid, null, to, TransactionType.CONVERT, received, newTo,
+                    "convert from " + from.getId());
+            if (fee > 0) {
+                logTransaction(uuid, null, to, TransactionType.TAX, fee, newTo, "conversion fee");
+            }
             result[0] = true;
         });
         return result[0];

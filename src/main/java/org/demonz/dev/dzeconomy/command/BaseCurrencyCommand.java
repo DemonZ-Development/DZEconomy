@@ -7,9 +7,12 @@ import org.demonz.dev.dzeconomy.data.CurrencyRequest;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.config.ConfigManager;
+import org.demonz.dev.dzeconomy.gui.WalletGui;
+import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
 import org.demonz.dev.dzeconomy.util.MessagesUtil;
 
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -18,6 +21,7 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -84,6 +88,15 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             case "top":
             case "baltop":
                 handleTop(sender, shiftArgs(args));
+                break;
+            case "history":
+            case "log":
+            case "transactions":
+                handleHistory(sender, shiftArgs(args));
+                break;
+            case "wallet":
+            case "gui":
+                handleWallet(sender);
                 break;
             default:
                 sendHelp(sender);
@@ -166,12 +179,6 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         }
 
         String targetName = args[0];
-        Player target = Bukkit.getPlayerExact(targetName);
-        if (target == null) {
-            MessagesUtil.sendMessage(player, "player-not-found", "%player%", targetName);
-            return;
-        }
-
         double amount;
         try {
             amount = Double.parseDouble(args[1]);
@@ -185,6 +192,29 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             return;
         }
 
+        Player onlineTarget = Bukkit.getPlayerExact(targetName);
+        if (onlineTarget != null) {
+            executeSend(player, onlineTarget, targetName, amount);
+            return;
+        }
+
+        if (!plugin.getConfigManager().getConfig().getBoolean("transfer.offline-payments.enabled", false)) {
+            MessagesUtil.sendMessage(player, "player-not-found", "%player%", targetName);
+            return;
+        }
+
+        resolveOfflinePlayer(targetName, target -> {
+            if (target == null
+                    || (!target.hasPlayedBefore() && !target.isOnline()
+                    && !plugin.getCurrencyManager().playerDataExists(target.getUniqueId()))) {
+                MessagesUtil.sendMessage(player, "player-not-found", "%player%", targetName);
+                return;
+            }
+            executeSend(player, target, targetName, amount);
+        });
+    }
+
+    private void executeSend(Player player, OfflinePlayer target, String targetName, double amount) {
         ConfigManager config = plugin.getConfigManager();
 
         if (!config.getConfig().getBoolean("transfer.allow-self-transfer", false)) {
@@ -264,6 +294,9 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                 }
             }
         }
+
+        boolean wasOnline = target.isOnline();
+        String displayName = target.getName() != null ? target.getName() : targetName;
         boolean success = cm.transfer(player.getUniqueId(), target.getUniqueId(), currencyType, amount, dailyLimit);
         if (success) {
             
@@ -275,27 +308,157 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             });
 
             double senderBalance = cm.getBalance(player.getUniqueId(), currencyType);
-            double receiverBalance = cm.getBalance(target.getUniqueId(), currencyType);
 
             MessagesUtil.sendMessage(player, commandName + "-send-success",
-                    "%player%", target.getName(),
+                    "%player%", displayName,
                     "%amount%", fmt(amount),
                     "%balance%", fmt(senderBalance),
                     "%currency%", commandName);
 
-            org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, target, () ->
-                    MessagesUtil.sendMessage(target, commandName + "-receive",
-                            "%player%", player.getName(),
-                            "%amount%", fmt(amount),
-                            "%balance%", fmt(receiverBalance),
-                            "%currency%", commandName));
+            if (wasOnline && target instanceof Player targetPlayer) {
+                double receiverBalance = cm.getBalance(target.getUniqueId(), currencyType);
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, targetPlayer, () ->
+                        MessagesUtil.sendMessage(targetPlayer, commandName + "-receive",
+                                "%player%", player.getName(),
+                                "%amount%", fmt(amount),
+                                "%balance%", fmt(receiverBalance),
+                                "%currency%", commandName));
+            } else {
+                MessagesUtil.sendMessage(player, "offline-payment-sent", "%player%", displayName);
+                cm.unloadPlayerData(target.getUniqueId());
+            }
         } else {
             double failedBalance = cm.getBalance(player.getUniqueId(), currencyType);
             MessagesUtil.sendMessage(player, commandName + "-send-failed",
-                    "%player%", target.getName(),
+                    "%player%", displayName,
                     "%amount%", fmt(failedBalance),
                     "%currency%", commandName);
         }
+    }
+
+    private void handleHistory(CommandSender sender, String[] args) {
+        UUID targetUuid;
+        String targetName;
+        int page = 1;
+
+        if (args.length == 0 || (args.length == 1 && isNumeric(args[0]))) {
+            if (!(sender instanceof Player player)) {
+                MessagesUtil.sendMessage(sender, "player-only");
+                return;
+            }
+            targetUuid = player.getUniqueId();
+            targetName = player.getName();
+            if (args.length == 1) {
+                page = parsePage(sender, args[0]);
+                if (page < 1) return;
+            }
+        } else {
+            if (!sender.hasPermission("dzeconomy." + commandName + ".history.others")
+                    && !sender.hasPermission("dzeconomy.admin.history")) {
+                MessagesUtil.sendMessage(sender, "no-permission");
+                return;
+            }
+            targetName = args[0];
+            if (args.length >= 2) {
+                page = parsePage(sender, args[1]);
+                if (page < 1) return;
+            }
+            CurrencyManager cm = plugin.getCurrencyManager();
+            final int requestedPage = page;
+            resolveOfflinePlayer(targetName, target -> {
+                if (target == null
+                        || (!target.hasPlayedBefore() && !target.isOnline()
+                        && !cm.playerDataExists(target.getUniqueId()))) {
+                    MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
+                    return;
+                }
+                sendHistory(sender, target.getUniqueId(),
+                        target.getName() != null ? target.getName() : targetName, requestedPage);
+            });
+            return;
+        }
+
+        sendHistory(sender, targetUuid, targetName, page);
+    }
+
+    private int parsePage(CommandSender sender, String input) {
+        try {
+            return Math.max(1, Integer.parseInt(input));
+        } catch (NumberFormatException e) {
+            MessagesUtil.sendMessage(sender, "invalid-page", "%input%", input);
+            return -1;
+        }
+    }
+
+    private boolean isNumeric(String value) {
+        if (value == null || value.isBlank()) return false;
+        for (int i = 0; i < value.length(); i++) {
+            if (!Character.isDigit(value.charAt(i))) return false;
+        }
+        return true;
+    }
+
+    private void sendHistory(CommandSender sender, UUID uuid, String displayName, int page) {
+        if (plugin.getTransactionManager() == null) {
+            MessagesUtil.sendMessage(sender, "history.disabled");
+            return;
+        }
+        int perPage = Math.max(1, plugin.getConfigManager().getConfig()
+                .getInt("transactions.history-page-size", 8));
+        int offset = (page - 1) * perPage;
+        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
+                plugin.getConfigManager().getConfig()
+                        .getString("transactions.history-time-format", "MM-dd HH:mm"));
+
+        plugin.getTransactionManager().getHistory(uuid, perPage, offset).thenAccept(records -> {
+            Runnable task = () -> {
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+                sender.sendMessage(MessagesUtil.colorize("&6&l  History &8- &e" + displayName
+                        + " &8(&7page " + page + "&8)"));
+                if (records.isEmpty()) {
+                    sender.sendMessage(MessagesUtil.colorize("  &7No transactions found."));
+                } else {
+                    for (TransactionRecord record : records) {
+                        String counterparty = "";
+                        if (record.getCounterparty() != null) {
+                            counterparty = " &8-> &7" + resolvePlayerName(record.getCounterparty());
+                        }
+                        String amountColor = record.getAmount() >= 0 ? "&a+" : "&c";
+                        sender.sendMessage(MessagesUtil.colorize("  &8▸ &7"
+                                + format.format(new java.util.Date(record.getTimestamp()))
+                                + " &8| &e" + prettyType(record.getType().name())
+                                + counterparty
+                                + " &8| " + amountColor + fmt(Math.abs(record.getAmount()))
+                                + " &7" + record.getCurrency().getId()
+                                + " &8| &7bal &f" + fmt(record.getBalanceAfter())));
+                    }
+                }
+                sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            };
+            runOnSenderThread(sender, task);
+        });
+    }
+
+    private String prettyType(String type) {
+        String lower = type.toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
+
+    private void handleWallet(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            MessagesUtil.sendMessage(sender, "player-only");
+            return;
+        }
+        if (!plugin.getConfigManager().getConfig().getBoolean("wallet.enabled", true)) {
+            MessagesUtil.sendMessage(sender, "wallet.disabled");
+            return;
+        }
+        if (!player.hasPermission("dzeconomy.wallet")
+                && !player.hasPermission("dzeconomy." + commandName + ".wallet")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return;
+        }
+        WalletGui.open(plugin, player);
     }
 
     private void handleRequest(CommandSender sender, String[] args) {
@@ -590,19 +753,22 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
     private void handleAdd(CommandSender sender, String[] args) {
         handleModifyBalance(sender, args, "add",
                 commandName + "-add-success", commandName + "-added", commandName + "-add-failed",
-                false, (uuid, amount) -> plugin.getCurrencyManager().addBalance(uuid, currencyType, amount));
+                false, (uuid, amount) -> plugin.getCurrencyManager().addBalance(uuid, currencyType, amount,
+                        org.demonz.dev.dzeconomy.transaction.TransactionType.ADMIN_ADD));
     }
 
     private void handleRemove(CommandSender sender, String[] args) {
         handleModifyBalance(sender, args, "remove",
                 commandName + "-remove-success", commandName + "-removed", commandName + "-remove-failed",
-                false, (uuid, amount) -> plugin.getCurrencyManager().removeBalance(uuid, currencyType, amount));
+                false, (uuid, amount) -> plugin.getCurrencyManager().removeBalance(uuid, currencyType, amount,
+                        org.demonz.dev.dzeconomy.transaction.TransactionType.ADMIN_REMOVE));
     }
 
     private void handleSet(CommandSender sender, String[] args) {
         handleModifyBalance(sender, args, "set",
                 commandName + "-set-success", commandName + "-set", commandName + "-set-failed",
-                true, (uuid, amount) -> plugin.getCurrencyManager().setBalance(uuid, currencyType, amount));
+                true, (uuid, amount) -> plugin.getCurrencyManager().setBalance(uuid, currencyType, amount,
+                        org.demonz.dev.dzeconomy.transaction.TransactionType.ADMIN_SET));
     }
 
     private void handleModifyBalance(CommandSender sender, String[] args, String action,
@@ -734,7 +900,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         
         CurrencyManager cm = plugin.getCurrencyManager();
         
-        cm.getBalanceTopAsync(currencyType, page * perPage).thenAccept(top -> {
+        plugin.getLeaderboardManager().getTop(currencyType, page * perPage).thenAccept(top -> {
             List<Map.Entry<String, Double>> resolvedTop = new ArrayList<>();
             int start = (page - 1) * perPage;
             if (!top.isEmpty()) {
@@ -746,7 +912,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             }
 
             org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, () -> {
-                String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+                String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
                 String currencyDisplayName = commandName.substring(0, 1).toUpperCase() + commandName.substring(1);
 
                 sender.sendMessage(separator);
@@ -781,7 +947,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
     }
 
     private void sendHelp(CommandSender sender) {
-        String separator = MessagesUtil.colorize("&8&l&m─────────────────────────────────");
+        String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
         String currencyDisplayName = commandName.substring(0, 1).toUpperCase() + commandName.substring(1);
 
         sender.sendMessage(separator);
@@ -805,6 +971,12 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         }
         if (sender.hasPermission("dzeconomy." + commandName + ".top")) {
             sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/" + commandName + " top [page] &8- &7Balance leaderboard"));
+        }
+        if (sender.hasPermission("dzeconomy." + commandName + ".history")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/" + commandName + " history [player] [page] &8- &7Transaction history"));
+        }
+        if (sender.hasPermission("dzeconomy.wallet") || sender.hasPermission("dzeconomy." + commandName + ".wallet")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/" + commandName + " wallet &8- &7Open your wallet"));
         }
         if (sender.hasPermission("dzeconomy." + commandName + ".add")) {
             sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/" + commandName + " add <player> <amount> &8- &7Add " + commandName));
@@ -841,6 +1013,14 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             if (sender.hasPermission("dzeconomy." + commandName + ".remove")) subs.add("remove");
             if (sender.hasPermission("dzeconomy." + commandName + ".set")) subs.add("set");
             if (sender.hasPermission("dzeconomy." + commandName + ".top")) subs.add("top");
+            if (sender.hasPermission("dzeconomy." + commandName + ".history")
+                    || sender.hasPermission("dzeconomy." + commandName + ".history.others")) {
+                subs.add("history");
+            }
+            if (sender.hasPermission("dzeconomy.wallet")
+                    || sender.hasPermission("dzeconomy." + commandName + ".wallet")) {
+                subs.add("wallet");
+            }
 
             String input = args[0].toLowerCase();
             for (String sub : subs) {
@@ -910,6 +1090,20 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                         completions.add("2");
                         completions.add("3");
                     }
+                    break;
+                case "history":
+                case "log":
+                case "transactions":
+                    if (sender.hasPermission("dzeconomy." + commandName + ".history.others")
+                            || sender.hasPermission("dzeconomy.admin.history")) {
+                        for (Player p : FeatureAdapter.get().getOnlinePlayers()) {
+                            if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) {
+                                completions.add(p.getName());
+                            }
+                        }
+                    }
+                    completions.add("1");
+                    completions.add("2");
                     break;
             }
         } else if (args.length == 3) {

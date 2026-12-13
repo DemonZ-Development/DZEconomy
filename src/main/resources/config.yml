@@ -1,5 +1,5 @@
 # ╔══════════════════════════════════════════════════════════════╗
-# ║                       DZEconomy v2.1.3                       ║
+# ║                       DZEconomy v2.3.0                       ║
 # ║                Multi-Currency Economy Plugin                 ║
 # ║                                                              ║
 # ║   Wiki: https://github.com/DemonZ-Development/DZEconomy/wiki/║
@@ -68,7 +68,7 @@ auto-save:
 # │  Each currency has the following properties:               │
 # │                                                            │
 # │  enabled        – Whether this currency is active.         │
-# │                    Disabled currencies hide commands & GUI. │
+# │                    Disabled currencies hide commands.       │
 # │  singular       – Singular name (e.g. "Dollar").           │
 # │  plural         – Plural name (e.g. "Dollars").            │
 # │  symbol         – Display symbol (e.g. "$").               │
@@ -156,6 +156,11 @@ transfer:
   # Whether players are allowed to transfer currency to themselves.
   # (Usually pointless, so defaults to false.)
   allow-self-transfer: false
+
+  # ── Offline Payments ────────────────────────────────────────
+  # Allow sending currency to players who are offline.
+  offline-payments:
+    enabled: false
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                  CONVERSION RATES                           ║
@@ -342,4 +347,148 @@ updates:
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                    MISC SETTINGS                            ║
 # ╚══════════════════════════════════════════════════════════════╝
+
+# Language used for messages.yml overlays. Add messages_<code>.yml
+# to the plugin folder (or the jar) to translate strings.
+language: en
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                 TRANSACTION LEDGER                          ║
+# ╚══════════════════════════════════════════════════════════════╝
+#
+# Every balance change can be written to an auditable ledger. SQLite and
+# MySQL use the dze_transactions table; flatfile uses transactions.yml.
+transactions:
+  enabled: true
+  # How often queued entries are flushed to storage (seconds).
+  flush-interval-seconds: 5
+  # Maximum number of entries written in one batch.
+  batch-size: 100
+  # Maximum entries kept by the flatfile backend.
+  max-flatfile-entries: 10000
+  # Entries shown per /money history page.
+  history-page-size: 8
+  history-time-format: "MM-dd HH:mm"
+  # Automatically delete ledger rows older than this many days (0 = keep).
+  retention-days: 0
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                       BANKS                                ║
+# ╚══════════════════════════════════════════════════════════════╝
+#
+# Named shared accounts stored in banks.yml. When Vault is installed the
+# banks are also exposed through Vault's bank API.
+banks:
+  enabled: false
+  currency: money
+  max-per-player: 3
+  allow-non-member-deposits: true
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                      WEBHOOKS                              ║
+# ╚══════════════════════════════════════════════════════════════╝
+#
+# Discord-compatible webhook notifications. Delivery is asynchronous and
+# never blocks a balance change.
+webhooks:
+  enabled: false
+  url: "https://discord.com/api/webhooks/YOUR_WEBHOOK"
+  username: "DZEconomy"
+  avatar-url: ""
+  server-name: "Minecraft server"
+  # Minimum absolute transaction size to report.
+  min-amount: 0
+  # Empty list = every transaction type.
+  types: []
+  show-uuid: false
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                   RECURRING PAYOUTS                        ║
+# ╚══════════════════════════════════════════════════════════════╝
+payouts:
+  enabled: false
+  interval-minutes: 60
+  currency: money
+  amount: 100
+  # Optional permission required to receive payouts (empty = everyone).
+  permission: ""
+  # Skip players who have not been online for at least this long.
+  min-playtime-minutes: 0
+  notify: true
+  # Allow /economy payout run while automatic payouts are disabled.
+  allow-manual-when-disabled: true
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                      WALLET GUI                            ║
+# ╚══════════════════════════════════════════════════════════════╝
+wallet:
+  enabled: true
+  title: "&8Wallet"
+  rows: 3
+  filler-material: BLACK_STAINED_GLASS_PANE
+  history-slot: 22
+  bank-slot: 23
+  close-slot: 26
+  history-material: BOOK
+  history-name: "&eTransaction History"
+  bank-material: CHEST
+  bank-name: "&6Your Banks"
+  items:
+    money:
+      material: GOLD_INGOT
+      name: "&eMoney"
+      lore:
+        - "&7Balance: &a%symbol%%balance%"
+    mobcoin:
+      material: NETHER_STAR
+      name: "&bMobCoins"
+      lore:
+        - "&7Balance: &b%symbol%%balance%"
+    gem:
+      material: DIAMOND
+      name: "&dGems"
+      lore:
+        - "&7Balance: &d%symbol%%balance%"
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                    LEADERBOARDS                           ║
+# ╚══════════════════════════════════════════════════════════════╝
+leaderboard:
+  # Cached leaderboard lifetime in seconds.
+  cache-seconds: 60
+  # Number of entries kept in the shared cache.
+  cache-size: 100
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                 MULTI-SERVER SYNC                          ║
+# ╚══════════════════════════════════════════════════════════════╝
+#
+# Optional Redis pub/sub synchronisation. Requires a Redis server; no
+# extra plugin dependency is needed because the RESP protocol is built in.
+sync:
+  enabled: false
+  type: redis
+  # Must be unique for every server on the network.
+  server-id: "server-1"
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password: ""
+    channel: "dzeconomy:sync"
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                  BEDROCK / CLIENT                          ║
+# ╚══════════════════════════════════════════════════════════════╝
+bedrock:
+  # Strip &#RRGGBB hex colours for clients that render them poorly.
+  strip-hex: false
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                   MESSAGE RENDERING                        ║
+# ╚══════════════════════════════════════════════════════════════╝
+messages:
+  # Parse MiniMessage tags (for example <gold>) when Adventure is present.
+  # Legacy & colour codes keep working either way.
+  minimessage: true
+
 

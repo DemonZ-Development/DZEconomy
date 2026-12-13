@@ -1,11 +1,15 @@
 package org.demonz.dev.dzeconomy.manager;
 
 import org.demonz.dev.dzeconomy.DZEconomy;
+import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
 import org.demonz.dev.dzeconomy.storage.StorageType;
 import org.demonz.dev.dzeconomy.storage.impl.*;
 import org.demonz.dev.dzeconomy.util.ColorUtil;
 import org.demonz.dev.dzeconomy.util.FoliaAdapter;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 
@@ -41,7 +45,14 @@ public class MigrationManager {
         try {
             Files.createDirectories(backupDir);
             Path backupFile = backupDir.resolve("backup_" + timestamp + ".zip");
-            
+
+            try {
+                Path snapshot = createDataSnapshot();
+                plugin.getLogger().info("Economy snapshot created: " + snapshot.getFileName());
+            } catch (Exception e) {
+                plugin.getLogger().warning("Could not create portable economy snapshot: " + e.getMessage());
+            }
+
             if (plugin.getStorageProvider() != null) {
                 plugin.getStorageProvider().checkpoint();
             }
@@ -76,8 +87,128 @@ public class MigrationManager {
         }
     }
     
-    public boolean migrate(String fromType, String toType, CommandSender sender) {
-        
+    public Path createDataSnapshot() throws IOException {
+        String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date());
+        Path backupDir = plugin.getDataFolder().toPath().resolve("backups");
+        Files.createDirectories(backupDir);
+        Path target = backupDir.resolve("economy_" + timestamp + ".json");
+
+        JsonObject root = new JsonObject();
+        root.addProperty("format", 1);
+        root.addProperty("created-at", System.currentTimeMillis());
+        root.addProperty("server", Bukkit.getName());
+
+        JsonArray players = new JsonArray();
+        StorageProvider storage = plugin.getStorageProvider();
+        if (storage != null) {
+            for (UUID uuid : storage.getAllPlayerUUIDs()) {
+                PlayerData data = storage.loadPlayerData(uuid);
+                if (data == null) continue;
+                JsonObject entry = new JsonObject();
+                entry.addProperty("uuid", uuid.toString());
+                entry.addProperty("name", data.getUsername());
+                JsonObject balances = new JsonObject();
+                for (org.demonz.dev.dzeconomy.currency.CurrencyType type
+                        : org.demonz.dev.dzeconomy.currency.CurrencyType.values()) {
+                    balances.addProperty(type.getId(), data.getBalance(type));
+                }
+                entry.add("balances", balances);
+                players.add(entry);
+            }
+        }
+        root.add("players", players);
+        Files.writeString(target, root.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        return target;
+    }
+
+    public List<String> listSnapshots() {
+        Path backupDir = plugin.getDataFolder().toPath().resolve("backups");
+        if (!Files.isDirectory(backupDir)) return Collections.emptyList();
+        List<String> names = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(backupDir, "economy_*.json")) {
+            for (Path path : stream) {
+                names.add(path.getFileName().toString());
+            }
+        } catch (IOException ignored) {
+        }
+        Collections.sort(names, Collections.reverseOrder());
+        return names;
+    }
+
+    public boolean restoreSnapshot(String fileName, CommandSender sender) {
+        if (fileName == null || fileName.isBlank()) {
+            sendMessageSafe(sender, "&cUsage: /economy restore <snapshot-file>");
+            return false;
+        }
+        String safeName = Paths.get(fileName).getFileName().toString();
+        if (!safeName.startsWith("economy_") || !safeName.endsWith(".json")) {
+            sendMessageSafe(sender, "&cInvalid snapshot name. Use a file listed by /economy restore list.");
+            return false;
+        }
+        Path file = plugin.getDataFolder().toPath().resolve("backups").resolve(safeName);
+        if (!Files.isRegularFile(file)) {
+            sendMessageSafe(sender, "&cSnapshot not found: " + safeName);
+            return false;
+        }
+
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            JsonArray players = root.getAsJsonArray("players");
+            if (players == null) {
+                sendMessageSafe(sender, "&cSnapshot has no player data.");
+                return false;
+            }
+
+            sendMessageSafe(sender, "&7Creating a safety snapshot before restoring...");
+            try {
+                createDataSnapshot();
+            } catch (IOException e) {
+                sendMessageSafe(sender, "&cCould not create safety snapshot; restore aborted.");
+                return false;
+            }
+
+            int restored = 0;
+            int skipped = 0;
+            for (com.google.gson.JsonElement element : players) {
+                try {
+                    JsonObject entry = element.getAsJsonObject();
+                    UUID uuid = UUID.fromString(entry.get("uuid").getAsString());
+                    JsonObject balances = entry.getAsJsonObject("balances");
+                    if (balances == null) {
+                        skipped++;
+                        continue;
+                    }
+                    for (org.demonz.dev.dzeconomy.currency.CurrencyType type
+                            : org.demonz.dev.dzeconomy.currency.CurrencyType.values()) {
+                        if (!balances.has(type.getId())) continue;
+                        double amount = balances.get(type.getId()).getAsDouble();
+                        if (!Double.isFinite(amount) || amount < 0) continue;
+                        plugin.getCurrencyManager().setBalance(uuid, type, amount,
+                                org.demonz.dev.dzeconomy.transaction.TransactionType.ADMIN_SET);
+                    }
+                    if (Bukkit.getPlayer(uuid) == null) {
+                        plugin.getCurrencyManager().unloadPlayerData(uuid);
+                    }
+                    restored++;
+                } catch (Exception e) {
+                    skipped++;
+                    plugin.getLogger().warning("Skipped invalid snapshot entry: " + e.getMessage());
+                }
+            }
+            if (plugin.getLeaderboardManager() != null) {
+                plugin.getLeaderboardManager().invalidate();
+            }
+            sendMessageSafe(sender, "&aRestore complete: &e" + restored
+                    + " &aplayer(s) restored, &e" + skipped + " &cskipped.");
+            return skipped == 0;
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.SEVERE, "Snapshot restore failed", e);
+            sendMessageSafe(sender, "&cRestore failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean migrate(String fromType, String toType, CommandSender sender) {        
         if (!validateMigrationType(fromType)) {
             sendMessageSafe(sender, "&cInvalid source storage type: " + fromType + ". Valid types: " + VALID_TYPES);
             return false;

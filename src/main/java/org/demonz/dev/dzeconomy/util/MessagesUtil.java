@@ -36,7 +36,7 @@ public class MessagesUtil {
         if (lower.equals("combat-tagged-send")) return "error.combat-tagged";
         if (lower.equals("combat-tagged")) return "combat-tag.tagged";
         if (lower.equals("player-only")) return "error.console-only-player";
-        if (lower.equals("invalid-page")) return "error.invalid-amount";
+        if (lower.equals("invalid-page")) return "error.invalid-page";
         if (lower.equals("invalid-currency-type")) return "error.invalid-currency-type";
         if (lower.equals("invalid-currency-or-page")) return "error.invalid-currency-or-page";
         if (lower.equals("request-cancelled-quit")) return "request.cancelled-quit";
@@ -66,6 +66,9 @@ public class MessagesUtil {
         if (lower.equals("give-success")) return "economy.give.success";
         if (lower.equals("give-target")) return "economy.give.target";
         if (lower.equals("give-failed")) return "economy.give.failed";
+        if (lower.equals("usage-economy-history")) return "economy.history.usage";
+        if (lower.equals("usage-economy-purge")) return "economy.purge.usage";
+        if (lower.equals("offline-payment-sent")) return "send.offline";
         if (lower.startsWith("pvp-lost-")) return "pvp.victim-loss";
         if (lower.startsWith("pvp-gained-")) return "pvp.killer-gain";
         if (lower.equals("pvp-broadcast")) return "pvp.broadcast";

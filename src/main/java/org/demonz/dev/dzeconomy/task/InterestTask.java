@@ -73,7 +73,7 @@ public class InterestTask implements Runnable {
                     lastPayout.put(uuid, now);
                     continue;
                 }
-                if (cm.addBalance(uuid, CurrencyType.MONEY, payout)) {
+                if (cm.addBalance(uuid, CurrencyType.MONEY, payout, org.demonz.dev.dzeconomy.transaction.TransactionType.INTEREST)) {
                     lastPayout.put(uuid, now);
                     double newBalance = cm.getBalance(uuid, CurrencyType.MONEY);
                     Player player = Bukkit.getPlayer(uuid);

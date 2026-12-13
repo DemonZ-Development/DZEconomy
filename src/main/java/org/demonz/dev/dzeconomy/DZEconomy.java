@@ -2,6 +2,7 @@ package org.demonz.dev.dzeconomy;
 
 import org.demonz.dev.dzeconomy.api.DZEconomyAPI;
 import org.demonz.dev.dzeconomy.api.DZEconomyAPIImpl;
+import org.demonz.dev.dzeconomy.bank.BankManager;
 import org.demonz.dev.dzeconomy.command.*;
 import org.demonz.dev.dzeconomy.config.ConfigManager;
 import org.demonz.dev.dzeconomy.config.ConfigMigrator;
@@ -12,16 +13,24 @@ import org.demonz.dev.dzeconomy.integration.PlaceholderAPIExpansion;
 import org.demonz.dev.dzeconomy.integration.VaultEconomyBridge;
 import org.demonz.dev.dzeconomy.listener.*;
 import org.demonz.dev.dzeconomy.manager.CombatTagManager;
+import org.demonz.dev.dzeconomy.manager.LeaderboardManager;
 import org.demonz.dev.dzeconomy.manager.MigrationManager;
+import org.demonz.dev.dzeconomy.manager.PayoutManager;
 import org.demonz.dev.dzeconomy.manager.RankManager;
+import org.demonz.dev.dzeconomy.manager.WebhookManager;
 import org.demonz.dev.dzeconomy.rank.Rank;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
 import org.demonz.dev.dzeconomy.storage.StorageType;
 import org.demonz.dev.dzeconomy.storage.impl.*;
+import org.demonz.dev.dzeconomy.sync.RedisSyncManager;
 import org.demonz.dev.dzeconomy.task.*;
+import org.demonz.dev.dzeconomy.transaction.TransactionManager;
 import org.demonz.dev.dzeconomy.update.UpdateManager;
 import org.demonz.dev.dzeconomy.util.FoliaAdapter;
+import org.demonz.dev.dzeconomy.util.MinecraftVersion;
 import org.bstats.bukkit.Metrics;
+import org.bstats.charts.AdvancedPie;
+import org.bstats.charts.SimplePie;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
@@ -36,7 +45,13 @@ public class DZEconomy extends JavaPlugin {
     private ConfigManager configManager;
     private StorageProvider storageProvider;
     private CurrencyManager currencyManager;
+    private TransactionManager transactionManager;
+    private WebhookManager webhookManager;
+    private LeaderboardManager leaderboardManager;
+    private PayoutManager payoutManager;
+    private RedisSyncManager redisSyncManager;
     private RankManager rankManager;
+    private BankManager bankManager;
     private CombatTagManager combatTagManager;
     private LuckPermsIntegration luckPermsIntegration;
     private UpdateManager updateManager;
@@ -75,11 +90,19 @@ public class DZEconomy extends JavaPlugin {
         }
         
         this.currencyManager = new CurrencyManager(this);
+        this.transactionManager = new TransactionManager(this);
+        this.transactionManager.start();
+        this.webhookManager = new WebhookManager(this);
+        this.leaderboardManager = new LeaderboardManager(this);
+        this.payoutManager = new PayoutManager(this);
+        this.redisSyncManager = new RedisSyncManager(this);
         this.rankManager = new RankManager(this);
         this.rankManager.loadRanks();
         this.luckPermsIntegration = new LuckPermsIntegration(this);
         this.combatTagManager = new CombatTagManager(this);
         this.migrationManager = new MigrationManager(this);
+        this.bankManager = new BankManager(this);
+        this.bankManager.load();
         
         this.updateManager = new UpdateManager(this);
         this.api = new DZEconomyAPIImpl();
@@ -91,18 +114,24 @@ public class DZEconomy extends JavaPlugin {
         
         registerIntegrations();
         
-        try {
-            int pluginId = 31625;
-            Metrics metrics = new Metrics(this, pluginId);
-        } catch (Exception | LinkageError e) {
-            getLogger().log(Level.WARNING, "bStats metrics failed to initialize, skipping", e);
-        }
-        
+        registerMetrics();
         scheduleTasks();
+        this.payoutManager.reload();
+        this.redisSyncManager.start();
         
         updateManager.checkForUpdates();
-        
-        getLogger().info("DZEconomy v" + getDescription().getVersion() + " enabled on " + (FoliaAdapter.isFolia() ? "Folia" : Bukkit.getName()) + " " + Bukkit.getVersion());
+
+        MinecraftVersion serverVersion = MinecraftVersion.detect();
+        String platform = FoliaAdapter.isFolia() ? "Folia" : Bukkit.getName();
+        String versionText = serverVersion != null ? serverVersion.getDisplayVersion() : Bukkit.getVersion();
+        getLogger().info("DZEconomy v" + getDescription().getVersion() + " enabled on " + platform + " " + versionText);
+
+        if (serverVersion != null && serverVersion.isYearBased()) {
+            getLogger().info("Year-based Minecraft versioning detected (26.x+); 26.3-compatible code paths are active.");
+        } else if (serverVersion != null && serverVersion.isOlderThan(1, 20)) {
+            getLogger().warning("DZEconomy 2.3.0 is tested on Minecraft 1.20.4+; version "
+                    + serverVersion.getDisplayVersion() + " is not supported.");
+        }
     }
 
     @Override
@@ -116,6 +145,34 @@ public class DZEconomy extends JavaPlugin {
             } catch (Exception e) {
                 getLogger().log(Level.SEVERE, "Error saving player data during shutdown", e);
             }
+        }
+
+        if (transactionManager != null) {
+            try {
+                transactionManager.shutdown();
+            } catch (Exception e) {
+                getLogger().log(Level.WARNING, "Error flushing transaction ledger during shutdown", e);
+            }
+        }
+
+        if (webhookManager != null) {
+            webhookManager.shutdown();
+        }
+
+        if (bankManager != null) {
+            bankManager.shutdown();
+        }
+
+        if (payoutManager != null) {
+            payoutManager.stop();
+        }
+
+        if (redisSyncManager != null) {
+            redisSyncManager.stop();
+        }
+
+        if (leaderboardManager != null) {
+            leaderboardManager.shutdown();
         }
         
         if (storageProvider != null) {
@@ -201,6 +258,8 @@ public class DZEconomy extends JavaPlugin {
         safeRegisterCommand("mobcoin", new MobCoinCommand(this));
         safeRegisterCommand("gem", new GemCommand(this));
         safeRegisterCommand("economy", new EconomyCommand(this));
+        safeRegisterCommand("bank", new BankCommand(this));
+        safeRegisterCommand("wallet", new WalletCommand(this));
     }
     
     private void safeRegisterCommand(String name, org.bukkit.command.CommandExecutor executor) {
@@ -223,6 +282,10 @@ public class DZEconomy extends JavaPlugin {
         entityDeathListener = new EntityDeathListener(this);
         pm.registerEvents(entityDeathListener, this);
         pm.registerEvents(new CombatTagListener(this), this);
+        pm.registerEvents(new WalletGuiListener(this), this);
+        if (redisSyncManager != null) {
+            pm.registerEvents(redisSyncManager, this);
+        }
     }
     
     private void registerIntegrations() {
@@ -315,7 +378,13 @@ public class DZEconomy extends JavaPlugin {
     public ConfigManager getConfigManager() { return configManager; }
     public StorageProvider getStorageProvider() { return storageProvider; }
     public CurrencyManager getCurrencyManager() { return currencyManager; }
+    public TransactionManager getTransactionManager() { return transactionManager; }
+    public WebhookManager getWebhookManager() { return webhookManager; }
+    public LeaderboardManager getLeaderboardManager() { return leaderboardManager; }
+    public PayoutManager getPayoutManager() { return payoutManager; }
+    public RedisSyncManager getRedisSyncManager() { return redisSyncManager; }
     public RankManager getRankManager() { return rankManager; }
+    public BankManager getBankManager() { return bankManager; }
     public CombatTagManager getCombatTagManager() { return combatTagManager; }
     public LuckPermsIntegration getLuckPermsIntegration() { return luckPermsIntegration; }
     public MigrationManager getMigrationManager() { return migrationManager; }
@@ -331,6 +400,50 @@ public class DZEconomy extends JavaPlugin {
 
     public String getLatestVersion() {
         return updateManager != null ? updateManager.getLatestVersionNumber() : null;
+    }
+
+    public void reloadFeatureManagers() {
+        if (transactionManager != null) {
+            transactionManager.setEnabled(configManager.getConfig().getBoolean("transactions.enabled", true));
+        }
+        if (webhookManager != null) webhookManager.reload();
+        if (leaderboardManager != null) leaderboardManager.invalidate();
+        if (payoutManager != null) payoutManager.reload();
+        if (redisSyncManager != null) {
+            redisSyncManager.stop();
+            redisSyncManager.start();
+        }
+    }
+
+    private void registerMetrics() {
+        try {
+            int pluginId = 31625;
+            Metrics metrics = new Metrics(this, pluginId);
+            metrics.addCustomChart(new SimplePie("storage_type", () -> {
+                String type = configManager.getConfig().getString("storage.type", "sqlite");
+                return type == null ? "sqlite" : type.toLowerCase();
+            }));
+            metrics.addCustomChart(new SimplePie("language", () ->
+                    configManager.getConfig().getString("language", "en")));
+            metrics.addCustomChart(new SimplePie("transaction_ledger", () ->
+                    configManager.getConfig().getBoolean("transactions.enabled", true) ? "enabled" : "disabled"));
+            metrics.addCustomChart(new SimplePie("banks_enabled", () ->
+                    configManager.getConfig().getBoolean("banks.enabled", false) ? "enabled" : "disabled"));
+            metrics.addCustomChart(new SimplePie("webhooks_enabled", () ->
+                    configManager.getConfig().getBoolean("webhooks.enabled", false) ? "enabled" : "disabled"));
+            metrics.addCustomChart(new SimplePie("redis_sync", () ->
+                    configManager.getConfig().getBoolean("sync.enabled", false) ? "enabled" : "disabled"));
+            metrics.addCustomChart(new AdvancedPie("enabled_currencies", () -> {
+                java.util.Map<String, Integer> values = new java.util.LinkedHashMap<>();
+                for (CurrencyType type : CurrencyType.values()) {
+                    values.put(type.getId(), configManager.getConfig()
+                            .getBoolean("currencies." + type.getId() + ".enabled", true) ? 1 : 0);
+                }
+                return values;
+            }));
+        } catch (Exception | LinkageError e) {
+            getLogger().log(Level.WARNING, "bStats metrics failed to initialize, skipping", e);
+        }
     }
 
     public StorageProvider createStorageProvider(StorageType type) {

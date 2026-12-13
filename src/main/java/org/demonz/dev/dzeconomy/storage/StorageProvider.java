@@ -1,6 +1,9 @@
 package org.demonz.dev.dzeconomy.storage;
 
 import org.demonz.dev.dzeconomy.data.PlayerData;
+import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
+
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +33,35 @@ public interface StorageProvider {
      */
     default Double getTotalBalance(String currencyKey) {
         return null;
+    }
+
+    default void logTransactions(Collection<TransactionRecord> records) {
+        for (TransactionRecord record : records) {
+            logTransaction(record);
+        }
+    }
+
+    default void logTransaction(TransactionRecord record) {
+    }
+
+    default List<TransactionRecord> getTransactions(UUID player, int limit, int offset) {
+        return Collections.emptyList();
+    }
+
+    default List<TransactionRecord> getRecentTransactions(int limit) {
+        return Collections.emptyList();
+    }
+
+    default long getTransactionCount(UUID player) {
+        return 0L;
+    }
+
+    default double getTaxCollected(String currencyKey) {
+        return 0.0;
+    }
+
+    default int purgeTransactions(long beforeTimestamp) {
+        return 0;
     }
 
     default void shutdown() {
