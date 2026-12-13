@@ -127,9 +127,9 @@ public class DZEconomy extends JavaPlugin {
         getLogger().info("DZEconomy v" + getDescription().getVersion() + " enabled on " + platform + " " + versionText);
 
         if (serverVersion != null && serverVersion.isYearBased()) {
-            getLogger().info("Year-based Minecraft versioning detected (26.x+); 26.3-compatible code paths are active.");
+            getLogger().info("Year-based Minecraft versioning detected (26.x+); modern code paths are active.");
         } else if (serverVersion != null && serverVersion.isOlderThan(1, 20)) {
-            getLogger().warning("DZEconomy 2.3.0 is tested on Minecraft 1.20.4+; version "
+            getLogger().warning("DZEconomy 2.4.0 is tested on Minecraft 1.20.4+; version "
                     + serverVersion.getDisplayVersion() + " is not supported.");
         }
     }

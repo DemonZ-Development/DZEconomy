@@ -65,7 +65,9 @@ public class UpdateManager {
                     candidates.add(candidate);
                 }
             } catch (Exception e) {
-                plugin.getLogger().log(Level.WARNING, "Update check via DemonZ failed: " + e.getMessage());
+                if (plugin.isEnabled()) {
+                    plugin.getLogger().log(Level.WARNING, "Update check via DemonZ failed: " + e.getMessage());
+                }
             }
         }
 
@@ -77,7 +79,9 @@ public class UpdateManager {
                     }
                 }
             } catch (Exception e) {
-                plugin.getLogger().log(Level.WARNING, "Update check via Modrinth failed: " + e.getMessage());
+                if (plugin.isEnabled()) {
+                    plugin.getLogger().log(Level.WARNING, "Update check via Modrinth failed: " + e.getMessage());
+                }
             }
         }
 
