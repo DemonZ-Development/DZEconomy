@@ -9,12 +9,14 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ModrinthAPIClient {
 
     private static final String API_BASE = "https://api.modrinth.com/v2";
-    private static final String LOADERS = "%5B%22paper%22,%22spigot%22,%22bukkit%22%5D";
 
     private final String projectId;
     private final String userAgent;
@@ -24,8 +26,9 @@ public class ModrinthAPIClient {
         this.userAgent = "DZEconomy/" + pluginVersion + " (https://github.com/DemonZ-Development/DZEconomy)";
     }
 
-    public ModrinthVersion fetchLatestVersion() throws Exception {
-        String url = API_BASE + "/project/" + projectId + "/version?loaders=" + LOADERS;
+    public List<UpdateCandidate> fetchCandidates(String platformLoader) throws Exception {
+        String loaders = URLEncoder.encode("[\"" + platformLoader + "\"]", StandardCharsets.UTF_8);
+        String url = API_BASE + "/project/" + projectId + "/version?loaders=" + loaders;
 
         HttpURLConnection conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
         conn.setRequestMethod("GET");
@@ -37,16 +40,8 @@ public class ModrinthAPIClient {
         try {
             int responseCode = conn.getResponseCode();
             if (responseCode != 200) {
-                try (java.io.InputStream err = conn.getErrorStream()) {
-                    if (err != null) {
-                        byte[] buffer = new byte[1024];
-                        while (err.read(buffer) != -1) {
-                        }
-                    }
-                }
                 throw new RuntimeException("Modrinth API returned status " + responseCode);
             }
-
             StringBuilder response = new StringBuilder();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
@@ -54,41 +49,61 @@ public class ModrinthAPIClient {
                     response.append(line);
                 }
             }
-
-            JsonArray versions = JsonParser.parseString(response.toString()).getAsJsonArray();
-            if (versions.size() == 0) {
-                return null;
-            }
-
-            JsonObject latest = null;
-            String latestDate = null;
-            for (JsonElement element : versions) {
-                if (!element.isJsonObject()) {
-                    continue;
-                }
-                JsonObject candidate = element.getAsJsonObject();
-                if (!candidate.has("version_number") || !candidate.has("id")) {
-                    continue;
-                }
-                String published = candidate.has("date_published")
-                        ? candidate.get("date_published").getAsString()
-                        : "";
-                if (latest == null || published.compareTo(latestDate) > 0) {
-                    latest = candidate;
-                    latestDate = published;
-                }
-            }
-
-            if (latest == null) {
-                return null;
-            }
-
-            String versionNumber = latest.get("version_number").getAsString();
-            String versionId = latest.get("id").getAsString();
-
-            return new ModrinthVersion(versionId, versionNumber);
+            return parseCandidates(response.toString());
         } finally {
             conn.disconnect();
         }
+    }
+
+    public ModrinthVersion fetchLatestVersion() throws Exception {
+        List<UpdateCandidate> candidates = fetchCandidates("paper");
+        UpdateCandidate best = null;
+        SemanticVersion bestParsed = null;
+        for (UpdateCandidate candidate : candidates) {
+            try {
+                SemanticVersion parsed = new SemanticVersion(candidate.getVersionNumber());
+                if (best == null || parsed.compareTo(bestParsed) > 0) {
+                    best = candidate;
+                    bestParsed = parsed;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return best != null ? new ModrinthVersion(best.getVersionNumber(), best.getVersionNumber()) : null;
+    }
+
+    static List<UpdateCandidate> parseCandidates(String json) {
+        List<UpdateCandidate> candidates = new ArrayList<>();
+        if (json == null || json.isBlank()) {
+            return candidates;
+        }
+        JsonArray versions = JsonParser.parseString(json).getAsJsonArray();
+        for (JsonElement element : versions) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject candidate = element.getAsJsonObject();
+            if (!candidate.has("version_number") || candidate.get("version_number").isJsonNull()) {
+                continue;
+            }
+            String versionNumber = candidate.get("version_number").getAsString();
+            String versionType = candidate.has("version_type") && !candidate.get("version_type").isJsonNull()
+                    ? candidate.get("version_type").getAsString() : "release";
+            String downloadUrl = null;
+            if (candidate.has("files") && candidate.get("files").isJsonArray()) {
+                JsonArray files = candidate.getAsJsonArray("files");
+                for (JsonElement fileElement : files) {
+                    if (!fileElement.isJsonObject()) continue;
+                    JsonObject file = fileElement.getAsJsonObject();
+                    boolean primary = file.has("primary") && file.get("primary").getAsBoolean();
+                    if ((primary || downloadUrl == null) && file.has("url") && !file.get("url").isJsonNull()) {
+                        downloadUrl = file.get("url").getAsString();
+                        if (primary) break;
+                    }
+                }
+            }
+            candidates.add(new UpdateCandidate(versionNumber, UpdateCandidate.SOURCE_MODRINTH, downloadUrl, versionType));
+        }
+        return candidates;
     }
 }
