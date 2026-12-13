@@ -2,6 +2,7 @@ package org.demonz.dev.dzeconomy;
 
 import be.seeseemelk.mockbukkit.MockBukkit;
 import be.seeseemelk.mockbukkit.ServerMock;
+import org.demonz.dev.dzeconomy.bank.Bank;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.storage.impl.SQLiteStorageProvider;
@@ -61,12 +62,12 @@ class SQLiteStorageProviderTest {
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")) {
 
-            assertThat(rs.next()).isTrue();
-            assertThat(rs.getString("name")).isEqualTo("dze_cooldowns");
-            assertThat(rs.next()).isTrue();
-            assertThat(rs.getString("name")).isEqualTo("dze_daily_limits");
-            assertThat(rs.next()).isTrue();
-            assertThat(rs.getString("name")).isEqualTo("dze_players");
+            java.util.Set<String> tables = new java.util.HashSet<>();
+            while (rs.next()) {
+                tables.add(rs.getString("name"));
+            }
+            assertThat(tables).contains("dze_players", "dze_daily_limits", "dze_cooldowns",
+                    "dze_transactions", "dze_banks", "dze_bank_members");
         }
     }
 
@@ -281,5 +282,37 @@ class SQLiteStorageProviderTest {
 
         List<UUID> allUuids = storageProvider.getAllPlayerUUIDs();
         assertThat(allUuids).hasSize(10);
+    }
+
+    @Test
+    @DisplayName("Banks save and load round-trip with members")
+    void testBankRoundTrip() {
+        UUID owner = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        Bank bank = new Bank("GuildVault", owner, 1234.5, 4242L, java.util.Set.of(owner, member));
+        Bank empty = new Bank("Empty", UUID.randomUUID(), 0.0, 7L, null);
+
+        assertThat(storageProvider.supportsBanks()).isTrue();
+        assertThat(storageProvider.saveBanks(List.of(bank, empty))).isTrue();
+
+        List<Bank> loaded = storageProvider.loadBanks();
+        assertThat(loaded).hasSize(2);
+
+        Bank restored = loaded.stream().filter(b -> b.getName().equals("GuildVault")).findFirst().orElseThrow();
+        assertThat(restored.getOwner()).isEqualTo(owner);
+        assertThat(restored.getBalance()).isEqualTo(1234.5);
+        assertThat(restored.getCreatedAt()).isEqualTo(4242L);
+        assertThat(restored.getMembers()).containsExactlyInAnyOrder(owner, member);
+    }
+
+    @Test
+    @DisplayName("Saving an empty bank collection clears stored banks")
+    void testBankSaveEmptyClears() {
+        Bank bank = new Bank("Temp", UUID.randomUUID(), 10.0, 1L, null);
+        assertThat(storageProvider.saveBanks(List.of(bank))).isTrue();
+        assertThat(storageProvider.loadBanks()).hasSize(1);
+
+        assertThat(storageProvider.saveBanks(List.of())).isTrue();
+        assertThat(storageProvider.loadBanks()).isEmpty();
     }
 }

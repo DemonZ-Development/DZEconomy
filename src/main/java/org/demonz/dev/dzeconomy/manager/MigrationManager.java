@@ -117,6 +117,25 @@ public class MigrationManager {
             }
         }
         root.add("players", players);
+
+        JsonArray banks = new JsonArray();
+        if (plugin.getBankManager() != null) {
+            for (org.demonz.dev.dzeconomy.bank.Bank bank : plugin.getBankManager().getBanks()) {
+                JsonObject entry = new JsonObject();
+                entry.addProperty("name", bank.getName());
+                entry.addProperty("owner", bank.getOwner().toString());
+                entry.addProperty("balance", bank.getBalance());
+                entry.addProperty("created-at", bank.getCreatedAt());
+                JsonArray members = new JsonArray();
+                for (UUID member : bank.getMembers()) {
+                    members.add(member.toString());
+                }
+                entry.add("members", members);
+                banks.add(entry);
+            }
+        }
+        root.add("banks", banks);
+
         Files.writeString(target, root.toString(), java.nio.charset.StandardCharsets.UTF_8);
         return target;
     }
@@ -195,11 +214,40 @@ public class MigrationManager {
                     plugin.getLogger().warning("Skipped invalid snapshot entry: " + e.getMessage());
                 }
             }
+            int restoredBanks = 0;
+            if (root.has("banks") && root.get("banks").isJsonArray() && plugin.getBankManager() != null) {
+                List<org.demonz.dev.dzeconomy.bank.Bank> parsedBanks = new ArrayList<>();
+                for (com.google.gson.JsonElement element : root.getAsJsonArray("banks")) {
+                    try {
+                        JsonObject entry = element.getAsJsonObject();
+                        String name = entry.get("name").getAsString();
+                        UUID owner = UUID.fromString(entry.get("owner").getAsString());
+                        double balance = entry.has("balance") ? entry.get("balance").getAsDouble() : 0.0;
+                        long created = entry.has("created-at") ? entry.get("created-at").getAsLong()
+                                : System.currentTimeMillis();
+                        Set<UUID> members = new LinkedHashSet<>();
+                        if (entry.has("members") && entry.get("members").isJsonArray()) {
+                            for (com.google.gson.JsonElement member : entry.getAsJsonArray("members")) {
+                                try {
+                                    members.add(UUID.fromString(member.getAsString()));
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        }
+                        parsedBanks.add(new org.demonz.dev.dzeconomy.bank.Bank(name, owner, balance, created, members));
+                    } catch (Exception e) {
+                        skipped++;
+                        plugin.getLogger().warning("Skipped invalid bank snapshot entry: " + e.getMessage());
+                    }
+                }
+                plugin.getBankManager().replaceAllBanks(parsedBanks);
+                restoredBanks = parsedBanks.size();
+            }
             if (plugin.getLeaderboardManager() != null) {
                 plugin.getLeaderboardManager().invalidate();
             }
-            sendMessageSafe(sender, "&aRestore complete: &e" + restored
-                    + " &aplayer(s) restored, &e" + skipped + " &cskipped.");
+            sendMessageSafe(sender, "&aRestore complete: &e" + restored + " &aplayer(s) restored, &e"
+                    + restoredBanks + " &abank(s), &e" + skipped + " &cskipped.");
             return skipped == 0;
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Snapshot restore failed", e);
@@ -258,12 +306,24 @@ public class MigrationManager {
                 return false;
             }
             
+            boolean banksOk = true;
+            List<org.demonz.dev.dzeconomy.bank.Bank> sourceBanks = sourceProvider.loadBanks();
+            if (sourceBanks != null && !sourceBanks.isEmpty()) {
+                banksOk = targetProvider.saveBanks(sourceBanks);
+                if (banksOk) {
+                    sendMessageSafe(sender, "&aMigrated &e" + sourceBanks.size() + " &abank account(s).");
+                } else {
+                    sendMessageSafe(sender, "&cFailed to migrate bank accounts. Check console for details.");
+                    plugin.getLogger().warning("Bank migration to " + toType + " failed");
+                }
+            }
+
             sendMessageSafe(sender, "&7Querying all player data from source...");
             Set<UUID> allUUIDs = new HashSet<>(sourceProvider.getAllPlayerUUIDs());
-            
+
             if (allUUIDs == null || allUUIDs.isEmpty()) {
                 sendMessageSafe(sender, "&eNo player data found to migrate.");
-                return true;
+                return banksOk;
             }
             
             sendMessageSafe(sender, "&aFound &e" + allUUIDs.size() + " &aplayers to migrate.");
@@ -299,13 +359,13 @@ public class MigrationManager {
             
             sendMessageSafe(sender, "&aMigration complete! &e" + migrated + " &aplayers migrated, &e" + failed + " &cfailed.");
             
-            if (failed == 0) {
+            if (failed == 0 && banksOk) {
                 sendMessageSafe(sender, "&aYou can now update your storage type in config.yml to &e" + toType);
             } else {
-                sendMessageSafe(sender, "&eSome players failed to migrate. Check console for details.");
+                sendMessageSafe(sender, "&eSome data failed to migrate. Check console for details.");
             }
-            
-            return failed == 0;
+
+            return failed == 0 && banksOk;
             
         } catch (Exception e) {
             sendMessageSafe(sender, "&cMigration failed with error: " + e.getMessage());

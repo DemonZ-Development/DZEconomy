@@ -54,12 +54,53 @@ public class BankManager {
     public void load() {
         banks.clear();
         this.file = new File(plugin.getDataFolder(), "banks.yml");
-        if (!file.exists()) return;
+
+        org.demonz.dev.dzeconomy.storage.StorageProvider provider = supportedProvider();
+        if (provider == null) {
+            loadFromYaml();
+            plugin.getLogger().info("Loaded " + banks.size() + " bank account(s).");
+            return;
+        }
+
+        List<Bank> stored = provider.loadBanks();
+        if (stored != null && !stored.isEmpty()) {
+            for (Bank bank : stored) {
+                banks.put(bank.getKey(), bank);
+            }
+            plugin.getLogger().info("Loaded " + banks.size() + " bank account(s) from storage.");
+            return;
+        }
+
+        int imported = loadFromYaml();
+        if (imported > 0) {
+            if (provider.saveBanks(banks.values())) {
+                plugin.getLogger().info("Imported " + imported + " bank account(s) from banks.yml into storage.");
+                archiveImportedYaml();
+            } else {
+                plugin.getLogger().warning("Failed to import banks.yml into storage; banks will retry on next startup.");
+            }
+        }
+    }
+
+    private org.demonz.dev.dzeconomy.storage.StorageProvider supportedProvider() {
+        try {
+            org.demonz.dev.dzeconomy.storage.StorageProvider provider = plugin.getStorageProvider();
+            if (provider != null && provider.supportsBanks()) {
+                return provider;
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private int loadFromYaml() {
+        if (file == null || !file.exists()) return 0;
 
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         ConfigurationSection root = yaml.getConfigurationSection("banks");
-        if (root == null) return;
+        if (root == null) return 0;
 
+        int loaded = 0;
         for (String key : root.getKeys(false)) {
             ConfigurationSection section = root.getConfigurationSection(key);
             if (section == null) continue;
@@ -77,11 +118,23 @@ public class BankManager {
                 }
                 Bank bank = new Bank(name, owner, balance, created, members);
                 banks.put(bank.getKey(), bank);
+                loaded++;
             } catch (Exception e) {
                 plugin.getLogger().warning("Skipping invalid bank entry '" + key + "': " + e.getMessage());
             }
         }
-        plugin.getLogger().info("Loaded " + banks.size() + " bank account(s).");
+        return loaded;
+    }
+
+    private void archiveImportedYaml() {
+        try {
+            File archived = new File(plugin.getDataFolder(), "banks.yml.imported.bak");
+            Files.move(file.toPath(), archived.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            plugin.getLogger().info("Legacy banks.yml archived as banks.yml.imported.bak");
+            this.file = null;
+        } catch (IOException e) {
+            plugin.getLogger().warning("Imported banks.yml but could not archive it: " + e.getMessage());
+        }
     }
 
     public boolean isEnabled() {
@@ -235,7 +288,26 @@ public class BankManager {
         return total;
     }
 
+    public synchronized void replaceAllBanks(java.util.Collection<Bank> replacements) {
+        banks.clear();
+        if (replacements != null) {
+            for (Bank bank : replacements) {
+                if (bank != null) {
+                    banks.put(bank.getKey(), bank);
+                }
+            }
+        }
+        save();
+    }
+
     public synchronized void save() {
+        org.demonz.dev.dzeconomy.storage.StorageProvider provider = supportedProvider();
+        if (provider != null) {
+            if (!provider.saveBanks(banks.values())) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to save banks to storage");
+            }
+            return;
+        }
         if (file == null) file = new File(plugin.getDataFolder(), "banks.yml");
         YamlConfiguration yaml = new YamlConfiguration();
         for (Bank bank : banks.values()) {

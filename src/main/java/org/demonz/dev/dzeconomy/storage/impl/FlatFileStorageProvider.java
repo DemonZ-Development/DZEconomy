@@ -1,11 +1,13 @@
 package org.demonz.dev.dzeconomy.storage.impl;
 
 import org.demonz.dev.dzeconomy.DZEconomy;
+import org.demonz.dev.dzeconomy.bank.Bank;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
 import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
 import org.demonz.dev.dzeconomy.transaction.TransactionType;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
@@ -301,6 +303,75 @@ public class FlatFileStorageProvider implements StorageProvider {
 
     private File getLedgerFile() {
         return new File(plugin.getDataFolder(), "transactions.yml");
+    }
+
+    private File getBanksFile() {
+        return new File(plugin.getDataFolder(), "banks.yml");
+    }
+
+    @Override
+    public boolean supportsBanks() {
+        return true;
+    }
+
+    @Override
+    public List<Bank> loadBanks() {
+        List<Bank> banks = new ArrayList<>();
+        File file = getBanksFile();
+        if (!file.exists()) return banks;
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        ConfigurationSection root = yaml.getConfigurationSection("banks");
+        if (root == null) return banks;
+        for (String key : root.getKeys(false)) {
+            ConfigurationSection section = root.getConfigurationSection(key);
+            if (section == null) continue;
+            try {
+                String name = section.getString("name", key);
+                UUID owner = UUID.fromString(section.getString("owner", ""));
+                double balance = section.getDouble("balance", 0.0);
+                long created = section.getLong("created-at", System.currentTimeMillis());
+                Set<UUID> members = new LinkedHashSet<>();
+                for (String member : section.getStringList("members")) {
+                    try {
+                        members.add(UUID.fromString(member));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+                banks.add(new Bank(name, owner, balance, created, members));
+            } catch (Exception e) {
+                plugin.getLogger().warning("Skipping invalid bank entry '" + key + "': " + e.getMessage());
+            }
+        }
+        return banks;
+    }
+
+    @Override
+    public boolean saveBanks(Collection<Bank> banks) {
+        YamlConfiguration yaml = new YamlConfiguration();
+        for (Bank bank : banks) {
+            String path = "banks." + bank.getKey();
+            yaml.set(path + ".name", bank.getName());
+            yaml.set(path + ".owner", bank.getOwner().toString());
+            yaml.set(path + ".balance", bank.getBalance());
+            yaml.set(path + ".created-at", bank.getCreatedAt());
+            List<String> members = new ArrayList<>();
+            for (UUID member : bank.getMembers()) members.add(member.toString());
+            yaml.set(path + ".members", members);
+        }
+        File file = getBanksFile();
+        File temp = new File(plugin.getDataFolder(), "banks.yml.tmp");
+        try {
+            yaml.save(temp);
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to save banks.yml", e);
+            return false;
+        }
     }
 
     private void ensureLedgerLoaded() {

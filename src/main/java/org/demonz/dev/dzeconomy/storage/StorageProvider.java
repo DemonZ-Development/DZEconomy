@@ -1,5 +1,6 @@
 package org.demonz.dev.dzeconomy.storage;
 
+import org.demonz.dev.dzeconomy.bank.Bank;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
 
@@ -62,6 +63,18 @@ public interface StorageProvider {
 
     default int purgeTransactions(long beforeTimestamp) {
         return 0;
+    }
+
+    default boolean supportsBanks() {
+        return false;
+    }
+
+    default List<Bank> loadBanks() {
+        return Collections.emptyList();
+    }
+
+    default boolean saveBanks(Collection<Bank> banks) {
+        return false;
     }
 
     default void shutdown() {

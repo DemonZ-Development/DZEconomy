@@ -3,6 +3,7 @@ package org.demonz.dev.dzeconomy.storage.impl;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.demonz.dev.dzeconomy.DZEconomy;
+import org.demonz.dev.dzeconomy.bank.Bank;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.storage.StorageProvider;
@@ -119,6 +120,23 @@ public class MySQLStorageProvider implements StorageProvider {
                 "KEY idx_dze_tx_player (player_uuid, timestamp), " +
                 "KEY idx_dze_tx_time (timestamp), " +
                 "KEY idx_dze_tx_type (tx_type))"
+            );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS dze_banks (" +
+                "bank_key VARCHAR(64) PRIMARY KEY, " +
+                "name VARCHAR(64) NOT NULL, " +
+                "owner_uuid VARCHAR(36) NOT NULL, " +
+                "balance DOUBLE NOT NULL DEFAULT 0, " +
+                "created_at BIGINT NOT NULL DEFAULT 0)"
+            );
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS dze_bank_members (" +
+                "bank_key VARCHAR(64) NOT NULL, " +
+                "member_uuid VARCHAR(36) NOT NULL, " +
+                "PRIMARY KEY (bank_key, member_uuid), " +
+                "KEY idx_dze_bank_members_bank (bank_key), " +
+                "CONSTRAINT fk_dze_bank_members_bank FOREIGN KEY (bank_key) REFERENCES dze_banks(bank_key) ON DELETE CASCADE)"
             );
 
             addColumnIfMissing(conn, "dze_daily_limits", "sent_amount", "DOUBLE DEFAULT 0");
@@ -546,6 +564,95 @@ public class MySQLStorageProvider implements StorageProvider {
                 rs.getDouble("balance_after"),
                 rs.getString("detail")
         );
+    }
+
+    @Override
+    public boolean supportsBanks() {
+        return true;
+    }
+
+    @Override
+    public List<Bank> loadBanks() {
+        List<Bank> banks = new ArrayList<>();
+        try (Connection connection = dataSource.getConnection()) {
+            Map<String, Set<UUID>> membersByBank = new HashMap<>();
+            try (Statement stmt = connection.createStatement();
+                 ResultSet rs = stmt.executeQuery("SELECT bank_key, member_uuid FROM dze_bank_members")) {
+                while (rs.next()) {
+                    try {
+                        membersByBank.computeIfAbsent(rs.getString("bank_key"), k -> new LinkedHashSet<>())
+                                .add(UUID.fromString(rs.getString("member_uuid")));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+            try (Statement stmt = connection.createStatement();
+                 ResultSet rs = stmt.executeQuery("SELECT bank_key, name, owner_uuid, balance, created_at FROM dze_banks")) {
+                while (rs.next()) {
+                    try {
+                        String key = rs.getString("bank_key");
+                        banks.add(new Bank(
+                                rs.getString("name"),
+                                UUID.fromString(rs.getString("owner_uuid")),
+                                rs.getDouble("balance"),
+                                rs.getLong("created_at"),
+                                membersByBank.getOrDefault(key, Collections.emptySet())));
+                    } catch (Exception e) {
+                        plugin.getLogger().warning("Skipping invalid bank row: " + e.getMessage());
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to load banks", e);
+        }
+        return banks;
+    }
+
+    @Override
+    public boolean saveBanks(Collection<Bank> banks) {
+        try (Connection connection = dataSource.getConnection()) {
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                try (Statement stmt = connection.createStatement()) {
+                    stmt.executeUpdate("DELETE FROM dze_bank_members");
+                    stmt.executeUpdate("DELETE FROM dze_banks");
+                }
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO dze_banks (bank_key, name, owner_uuid, balance, created_at) VALUES (?, ?, ?, ?, ?)")) {
+                    for (Bank bank : banks) {
+                        stmt.setString(1, bank.getKey());
+                        stmt.setString(2, bank.getName());
+                        stmt.setString(3, bank.getOwner().toString());
+                        stmt.setDouble(4, bank.getBalance());
+                        stmt.setLong(5, bank.getCreatedAt());
+                        stmt.addBatch();
+                    }
+                    stmt.executeBatch();
+                }
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO dze_bank_members (bank_key, member_uuid) VALUES (?, ?)")) {
+                    for (Bank bank : banks) {
+                        for (UUID member : bank.getMembers()) {
+                            stmt.setString(1, bank.getKey());
+                            stmt.setString(2, member.toString());
+                            stmt.addBatch();
+                        }
+                    }
+                    stmt.executeBatch();
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to save banks", e);
+            return false;
+        }
     }
 
     @Override
