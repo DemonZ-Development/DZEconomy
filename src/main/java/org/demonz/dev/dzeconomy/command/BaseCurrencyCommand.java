@@ -7,6 +7,7 @@ import org.demonz.dev.dzeconomy.data.CurrencyRequest;
 import org.demonz.dev.dzeconomy.currency.CurrencyType;
 import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.demonz.dev.dzeconomy.config.ConfigManager;
+import org.demonz.dev.dzeconomy.gui.TransferConfirmGui;
 import org.demonz.dev.dzeconomy.gui.WalletGui;
 import org.demonz.dev.dzeconomy.transaction.TransactionRecord;
 import org.demonz.dev.dzeconomy.util.MessagesUtil;
@@ -214,7 +215,20 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         });
     }
 
+    public void executeConfirmedTransfer(Player sender, OfflinePlayer target, String targetName, double amount) {
+        executeSend(sender, target, targetName, amount, true);
+    }
+
+    private boolean requiresTransferConfirmation(double amount) {
+        double threshold = plugin.getConfigManager().getConfig().getDouble("transfer.confirm-threshold", -1);
+        return threshold > 0 && amount >= threshold;
+    }
+
     private void executeSend(Player player, OfflinePlayer target, String targetName, double amount) {
+        executeSend(player, target, targetName, amount, false);
+    }
+
+    private void executeSend(Player player, OfflinePlayer target, String targetName, double amount, boolean confirmed) {
         ConfigManager config = plugin.getConfigManager();
 
         if (!config.getConfig().getBoolean("transfer.allow-self-transfer", false)) {
@@ -241,6 +255,11 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                     "%min%", fmt(minTransaction),
                     "%amount%", fmt(amount),
                     "%currency%", commandName);
+            return;
+        }
+
+        if (!confirmed && requiresTransferConfirmation(amount)) {
+            TransferConfirmGui.open(plugin, player, target, targetName, amount, currencyType);
             return;
         }
 

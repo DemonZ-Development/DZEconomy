@@ -163,6 +163,8 @@ error:
   combat-tagged: "&cYou can't do that while combat-tagged! &7({time}s remaining)"
   # Self-transfer attempt.
   cannot-send-self: "&cYou can't send {currency} to yourself!"
+  # Large transfer dismissed at the confirmation GUI.
+  transfer-cancelled: "&cTransfer cancelled. No currency was sent."
   # Currency is disabled.
   currency-disabled: "&cThe {currency} currency is currently disabled."
   # Console cannot use this command.
@@ -368,6 +370,11 @@ bank:
   usage-withdraw: "&cUsage: &e/bank withdraw <name> <amount>"
   usage-addmember: "&cUsage: &e/bank addmember <name> <player>"
   usage-removemember: "&cUsage: &e/bank removemember <name> <player>"
+  gui-deposit-prompt: "&eType the amount to deposit into &f{bank}&e in chat, or &7cancel&e. ({symbol}{balance} available)"
+  gui-withdraw-prompt: "&eType the amount to withdraw from &f{bank}&e in chat, or &7cancel&e. ({symbol}{balance} in bank)"
+  gui-cancelled: "&7Bank action cancelled."
+  gui-invalid-amount: "&cInvalid amount. Type a number, &eall&c, or &7cancel&c."
+  gui-unavailable: "&cBank accounts are unavailable right now."
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                  PAYOUT MESSAGES                            ║
