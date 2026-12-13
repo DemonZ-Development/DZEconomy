@@ -218,6 +218,14 @@ public class DZEconomy extends JavaPlugin {
             }
         }
 
+        if (rankManager != null) {
+            try {
+                rankManager.detachAllAttachments();
+            } catch (Exception e) {
+                getLogger().log(Level.WARNING, "Failed to detach rank permissions", e);
+            }
+        }
+
         instance = null;
         getLogger().info("DZEconomy v" + getDescription().getVersion() + " has been disabled. Thank you for using DZEconomy!");
     }

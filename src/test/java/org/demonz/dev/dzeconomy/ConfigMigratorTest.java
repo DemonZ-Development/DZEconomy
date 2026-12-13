@@ -146,8 +146,8 @@ class ConfigMigratorTest {
     }
 
     @Test
-    @DisplayName("CURRENT_CONFIG_VERSION is 3")
-    void testCurrentConfigVersionIs3() {
-        assertThat(ConfigMigrator.CURRENT_CONFIG_VERSION).isEqualTo(3);
+    @DisplayName("CURRENT_CONFIG_VERSION is 4")
+    void testCurrentConfigVersionIs4() {
+        assertThat(ConfigMigrator.CURRENT_CONFIG_VERSION).isEqualTo(4);
     }
 }

@@ -11,7 +11,7 @@
 # │  It is used internally to handle configuration migrations.  │
 # └──────────────────────────────────────────────────────────────┘
 
-config-version: 3
+config-version: 4
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                      STORAGE                                ║
@@ -161,6 +161,11 @@ transfer:
   # Allow sending currency to players who are offline.
   offline-payments:
     enabled: false
+
+  # ── Transfer Confirmation ───────────────────────────────────
+  # Single sends at or above this amount require an in-GUI confirmation
+  # click from the sender. -1 disables the confirmation step entirely.
+  confirm-threshold: -1
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                  CONVERSION RATES                           ║
@@ -332,6 +337,17 @@ updates:
   # The Modrinth project ID for DZEconomy.
   # Only change this if you are using a forked version.
   modrinth-project-id: "dzeconomy"
+
+  # ── Update source ───────────────────────────────────────────
+  # auto checks both DemonZ and Modrinth and offers the newer release.
+  # Use demonZ or modrinth to force a single source.
+  source: auto
+
+  # Release channel to follow: stable, rc, beta, or alpha.
+  channel: stable
+
+  # DemonZ project slug used by the DemonZ update feed.
+  demonz-project-slug: "dzeconomy"
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                     RANK SETTINGS                           ║

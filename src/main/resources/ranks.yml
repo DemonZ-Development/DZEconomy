@@ -17,15 +17,16 @@
 # │     LuckPerms primary group.                                │
 # │  2. If the group matches a rank defined below, the rank's   │
 # │     multipliers, transfer-tax overrides and perks apply.    │
-# │  3. Multi-group stacking is planned; today only the        │
-# │     primary group resolves (there is no                    │
-# │     ranks.multiplier-stacking key yet).                     │
+# │  3. When a player has several LuckPerms groups, every      │
+# │     matching rank is considered. The highest-priority      │
+# │     rank wins by default; multiplier-stacking (below) can  │
+# │     combine multipliers across all matched ranks.          │
 # │                                                              │
 # │  Rank Properties:                                            │
 # │    display-name   – Friendly name shown in messages.       │
-# │    priority       – Stored for future multi-group support.  │
-# │                     Resolution currently uses the player's  │
-# │                     LuckPerms primary group only.           │
+# │    priority       – Higher wins when a player matches       │
+# │                     several ranks. Ties prefer the player's  │
+# │                     LuckPerms primary group.                 │
 # │    multipliers    – Per-currency reward multipliers.        │
 # │                     1.0 = no bonus, 1.5 = 50% bonus, etc.  │
 # │    currencies     – Optional per-currency overrides:       │
@@ -35,13 +36,27 @@
 # │                     Enforced: bypass-combat-tag,            │
 # │                     reduced-cooldown, increased-daily-limit, │
 # │                     interest.                               │
-# │    permissions    – Documented only; DZEconomy does not    │
-# │                     attach these automatically (planned).   │
+# │    permissions    – Attached automatically only when       │
+# │                     auto-attach-permissions is true (below). │
 # │                                                              │
 # │  NOTE: This requires LuckPerms to be installed!             │
 # │        If LuckPerms is not present, all players use the     │
 # │        "default" rank.                                      │
 # └──────────────────────────────────────────────────────────────┘
+
+# ── Multi-Group Resolution ─────────────────────────────────────
+# How multipliers combine when a player matches several ranks:
+#   highest  – only the highest-priority rank's multiplier applies (default)
+#   multiply – multipliers are multiplied together (1.25 x 1.5 = 1.875)
+#   add      – bonuses are added together (1.25 + 1.5 -> 1.75 effective)
+# Perks, transfer tax, cooldown and daily-limit effects always come from
+# the highest-priority rank only. Stacked results are capped at 100x.
+multiplier-stacking: highest
+
+# When true, each player's active rank "permissions" list is attached with
+# a PermissionAttachment and removed on quit, rank change, or reload.
+# Leave false unless you want DZEconomy to grant permissions itself.
+auto-attach-permissions: false
 
 # ── Default Rank ───────────────────────────────────────────────
 # Applied to all players who don't match any other rank.

@@ -11,7 +11,7 @@ import java.util.logging.Level;
 public class ConfigMigrator {
     
     private final DZEconomy plugin;
-    public static final int CURRENT_CONFIG_VERSION = 3;
+    public static final int CURRENT_CONFIG_VERSION = 4;
     
     public ConfigMigrator(DZEconomy plugin) {
         this.plugin = plugin;
@@ -37,6 +37,9 @@ for (int v = version; v < CURRENT_CONFIG_VERSION; v++) {
                     break;
                 case 2:
                     migrateV2toV3();
+                    break;
+                case 3:
+                    migrateV3toV4();
                     break;
                 
             }
@@ -78,6 +81,23 @@ config.set("auto-update", null);
     
     private void migrateV2toV3() {
         plugin.getLogger().info("  Migrating v2 -> v3: Refreshing config header and documentation links.");
+    }
+
+    private void migrateV3toV4() {
+        FileConfiguration config = plugin.getConfigManager().getConfig();
+        plugin.getLogger().info("  Migrating v3 -> v4: Adding transfer confirmation and dual-source update settings...");
+        if (!config.contains("transfer.confirm-threshold")) {
+            config.set("transfer.confirm-threshold", -1);
+        }
+        if (!config.contains("updates.source")) {
+            config.set("updates.source", "auto");
+        }
+        if (!config.contains("updates.channel")) {
+            config.set("updates.channel", "stable");
+        }
+        if (!config.contains("updates.demonz-project-slug")) {
+            config.set("updates.demonz-project-slug", "dzeconomy");
+        }
     }
     
     private void backupConfig() {

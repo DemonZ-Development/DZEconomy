@@ -110,10 +110,6 @@ public class Rank {
         return new InterestSettings(enabled, Math.max(0.0, rate), interval, maxBalance);
     }
 
-    /**
-     * Extra permission nodes documented for this rank. Granting is handled by
-     * the permissions plugin; DZEconomy does not attach these automatically.
-     */
     public java.util.List<String> getPermissions() {
         return permissions;
     }

@@ -1,5 +1,6 @@
 package org.demonz.dev.dzeconomy;
 
+import org.demonz.dev.dzeconomy.manager.RankManager;
 import org.demonz.dev.dzeconomy.rank.Rank;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,5 +98,62 @@ class RankTest {
     @DisplayName("Permissions list is preserved")
     void testPermissions() {
         assertThat(rankWithPerks(Map.of()).getPermissions()).containsExactly("dzeconomy.vip.chat");
+    }
+
+    private static Rank rank(String name, int priority, double moneyMultiplier) {
+        return new Rank(name, name, priority, Collections.emptyMap(),
+                Map.of("money", moneyMultiplier), Map.of(), List.of());
+    }
+
+    @Test
+    @DisplayName("Multi-group resolution picks highest priority, primary wins ties")
+    void testSortByPriority() {
+        Rank vip = rank("vip", 1, 1.25);
+        Rank premium = rank("premium", 2, 1.5);
+        Rank mythic = rank("mythic", 2, 2.0);
+
+        List<Rank> sorted = RankManager.sortByPriority(List.of(vip, mythic, premium), "premium");
+
+        assertThat(sorted).extracting(Rank::getName).containsExactly("premium", "mythic", "vip");
+    }
+
+    @Test
+    @DisplayName("Highest stacking mode uses only the top rank multiplier")
+    void testCombineHighest() {
+        double result = RankManager.combineMultipliers("highest", 1.5, List.of(1.5, 1.25));
+        assertThat(result).isEqualTo(1.5);
+    }
+
+    @Test
+    @DisplayName("Multiply stacking multiplies every matched multiplier")
+    void testCombineMultiply() {
+        double result = RankManager.combineMultipliers("multiply", 1.5, List.of(1.5, 1.25, 2.0));
+        assertThat(result).isEqualTo(3.75);
+    }
+
+    @Test
+    @DisplayName("Add stacking sums bonuses on top of 1.0")
+    void testCombineAdd() {
+        double result = RankManager.combineMultipliers("add", 1.5, List.of(1.5, 1.25, 2.0));
+        assertThat(result).isEqualTo(2.75);
+    }
+
+    @Test
+    @DisplayName("Unknown stacking modes normalise to highest")
+    void testNormalizeStackingMode() {
+        assertThat(RankManager.normalizeStackingMode(null)).isEqualTo("highest");
+        assertThat(RankManager.normalizeStackingMode("bogus")).isEqualTo("highest");
+        assertThat(RankManager.normalizeStackingMode(" MULTIPLY ")).isEqualTo("multiply");
+        assertThat(RankManager.normalizeStackingMode("add")).isEqualTo("add");
+    }
+
+    @Test
+    @DisplayName("Stacked multipliers are clamped to a sane range")
+    void testCombineClamp() {
+        double multiplied = RankManager.combineMultipliers("multiply", 20.0, List.of(20.0, 20.0, 20.0));
+        assertThat(multiplied).isEqualTo(RankManager.MAX_STACKED_MULTIPLIER);
+
+        double negative = RankManager.combineMultipliers("add", 1.0, List.of(0.0, 0.0));
+        assertThat(negative).isEqualTo(0.0);
     }
 }
