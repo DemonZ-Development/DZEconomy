@@ -8,7 +8,7 @@ A multi-currency economy plugin for Minecraft. By [DemonZ Development](https://d
 
 ## Overview
 
-DZEconomy gives you three currencies, a rank multiplier system, combat tagging, PVP loot, and mob rewards in one plugin. It also includes an auditable transaction ledger, shared banks, a wallet GUI, recurring payouts, webhooks, and optional Redis sync. It runs on Bukkit, Spigot, Paper, Folia, and Purpur, from Minecraft 1.20.4 through 26.3.
+DZEconomy gives you three currencies, a rank multiplier system, combat tagging, PVP loot, and mob rewards in one plugin. It also includes an auditable transaction ledger, shared banks, a wallet GUI, recurring payouts, webhooks, and optional Redis sync. It runs on Bukkit, Spigot, Paper, Folia, and Purpur, from Minecraft 1.20.4 through 26.4.
 
 ### The Three Currencies
 
@@ -51,7 +51,7 @@ DZEconomy gives you three currencies, a rank multiplier system, combat tagging, 
 
 ### 1. Install
 
-1. Download the latest **DZEconomy v2.3.0** jar from [Modrinth](https://modrinth.com/plugin/dzeconomy)
+1. Download the latest **DZEconomy v2.4.0** jar from [Modrinth](https://modrinth.com/plugin/dzeconomy)
 2. Drop it in your server's `plugins/` folder
 3. Restart the server
 
@@ -60,8 +60,8 @@ DZEconomy gives you three currencies, a rank multiplier system, combat tagging, 
 You should see this in the console:
 
 ```
-[INFO] DZEconomy v2.3.0 has been successfully enabled!
-[INFO] Running on Paper 26.3 (26.3.build.214-stable)
+[INFO] DZEconomy v2.4.0 has been successfully enabled!
+[INFO] Running on Paper 26.4 (26.4.build.67-alpha)
 ```
 
 ### 3. Play
@@ -117,7 +117,7 @@ DZEconomy is licensed under the GNU General Public License v3.0. See [LICENSE](h
 ---
 
 <p align="center">
-  DZEconomy v2.3.0 — by <a href="https://demonzdevelopment.online">DemonZ Development</a>
+  DZEconomy v2.4.0 — by <a href="https://demonzdevelopment.online">DemonZ Development</a>
 </p>
 
 ---

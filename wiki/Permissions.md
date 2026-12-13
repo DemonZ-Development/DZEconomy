@@ -2,7 +2,7 @@
 
 # Permissions Reference
 
-Complete permission node reference for DZEconomy v2.3.0.
+Complete permission node reference for DZEconomy v2.4.0.
 
 ---
 

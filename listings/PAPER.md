@@ -42,7 +42,7 @@ No configuration changes needed. It just works.
 
 ## Quick Setup
 
-1. Place `DZEconomy-2.3.0.jar` in `plugins/`
+1. Place `DZEconomy-2.4.0.jar` in `plugins/`
 2. Restart the server
 3. Players can immediately use `/money`, `/mobcoin`, `/gem`
 4. Customize `config.yml`, `ranks.yml`, `mob-rewards.yml`
@@ -114,11 +114,11 @@ All database operations run asynchronously and never block the tick loop. On Fol
 
 | Software | Versions | Java |
 |----------|----------|------|
-| Paper | 1.20.4 – 26.3 | 17+ |
-| Folia | 1.20.4 – 26.3 | 17+ |
-| Spigot | 1.20.4 – 26.3 | 17+ |
-| Purpur | 1.20.4 – 26.3 | 17+ |
-| Bukkit | 1.20.4 – 26.3 | 17+ |
+| Paper | 1.20.4 - 26.4 | 17+ |
+| Folia | 1.20.4 - 26.4 | 17+ |
+| Spigot | 1.20.4 - 26.4 | 17+ |
+| Purpur | 1.20.4 - 26.4 | 17+ |
+| Bukkit | 1.20.4 - 26.4 | 17+ |
 
 ---
 
@@ -131,4 +131,4 @@ All database operations run asynchronously and never block the tick loop. On Fol
 
 ---
 
-*DZEconomy v2.3.0 — Made by DemonZ Development*
+*DZEconomy v2.4.0 — Made by DemonZ Development*

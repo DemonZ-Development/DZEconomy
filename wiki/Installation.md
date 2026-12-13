@@ -2,7 +2,7 @@
 
 # Installation Guide
 
-Setup instructions for DZEconomy v2.3.0 on all supported server platforms.
+Setup instructions for DZEconomy v2.4.0 on all supported server platforms.
 
 ---
 
@@ -11,11 +11,11 @@ Setup instructions for DZEconomy v2.3.0 on all supported server platforms.
 | Requirement | Details |
 |-------------|---------|
 | **Java** | 17 or newer (21 recommended; 25 required for Minecraft 26.1+) |
-| **Minecraft** | 1.20.4 – 26.3 |
+| **Minecraft** | 1.20.4 - 26.4 |
 | **Server Software** | Bukkit, Spigot, Paper, Folia, or Purpur |
 
 The jar compiles to Java 17 bytecode, so it loads on any server running Java 17 and
-up. The project itself is built with JDK 25 against the Paper 26.3 API. A
+up. The project itself is built with JDK 25 against the Paper 26.4 API. A
 FeatureAdapter layer handles version differences in the Bukkit API.
 
 ---
@@ -24,7 +24,7 @@ FeatureAdapter layer handles version differences in the Bukkit API.
 
 ### 1. Download
 
-Download the latest `DZEconomy-2.3.0.jar` from [Modrinth](https://modrinth.com/plugin/dzeconomy).
+Download the latest `DZEconomy-2.4.0.jar` from [Modrinth](https://modrinth.com/plugin/dzeconomy).
 
 ### 2. Place the Jar
 
@@ -33,7 +33,7 @@ Put it in your server's `plugins/` directory:
 ```
 server/
 ├── plugins/
-│   └── DZEconomy-2.3.0.jar   ← Place here
+│   └── DZEconomy-2.4.0.jar   ← Place here
 ├── server.jar
 └── ...
 ```
@@ -47,8 +47,8 @@ Start (or restart) the server. DZEconomy generates its default config files on f
 Look for this in the console:
 
 ```
-[INFO] DZEconomy v2.3.0 has been successfully enabled!
-[INFO] Running on Paper 26.3 (26.3.build.214-stable)
+[INFO] DZEconomy v2.4.0 has been successfully enabled!
+[INFO] Running on Paper 26.4 (26.4.build.67-alpha)
 ```
 
 ### 5. Configure
@@ -63,7 +63,7 @@ Edit `plugins/DZEconomy/config.yml` to fit your server. See the [Configuration](
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 – 26.3 |
+| Supported Versions | 1.20.4 - 26.4 |
 | API Version | `1.20` |
 | Notes | Basic support; no async chunk loading |
 
@@ -73,7 +73,7 @@ Place the jar in `plugins/`, restart, done.
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 – 26.3 |
+| Supported Versions | 1.20.4 - 26.4 |
 | API Version | `1.20` |
 | Notes | Full support |
 
@@ -83,7 +83,7 @@ Place the jar in `plugins/`, restart, done.
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 – 26.3 |
+| Supported Versions | 1.20.4 - 26.4 |
 | API Version | `1.20` |
 | Notes | **Recommended** — best performance |
 
@@ -93,7 +93,7 @@ Place the jar in `plugins/`, restart. Paper's async chunk loading helps performa
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 – 26.3 |
+| Supported Versions | 1.20.4 - 26.4 |
 | API Version | `1.20` |
 | Notes | Full region-based scheduling support |
 
@@ -103,7 +103,7 @@ Place the jar in `plugins/`, restart. DZEconomy detects Folia automatically and 
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 – 26.3 |
+| Supported Versions | 1.20.4 - 26.4 |
 | API Version | `1.20` |
 | Notes | Full support (inherits Paper features) |
 
@@ -242,7 +242,7 @@ and is used as a reference for building other language overlays.
 **Symptom**: Tasks not executing, "not on the main thread" errors
 
 **Solutions**:
-1. Run DZEconomy v2.3.0+ (Folia support exists since v2)
+1. Run DZEconomy v2.4.0+ (Folia support exists since v2)
 2. DZEconomy uses `FoliaAdapter` for all scheduling — no manual changes needed
 3. Look for "Folia detected! Using region-based scheduling." in the console
 4. See [Folia Support](Folia-Support.md) for known limitations

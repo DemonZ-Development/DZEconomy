@@ -2,7 +2,7 @@
 
 # Storage Backends
 
-Storage backends, migration, backup, and performance tuning for DZEconomy v2.3.0.
+Storage backends, migration, backup, and performance tuning for DZEconomy v2.4.0.
 
 ---
 
@@ -206,18 +206,18 @@ Both paths only delete ledger rows; player balances are never touched.
 
 ## Banks
 
-Bank accounts are stored in `plugins/DZEconomy/banks.yml` regardless of the
-chosen storage backend. This keeps bank data portable when you migrate between
-SQLite and MySQL.
+Bank accounts persist through the chosen storage backend:
 
-```yaml
-banks:
-  vault:
-    owner: 069a79f4-44e9-4726-a5be-fca90e38aaf5
-    balance: 12500.0
-    members:
-      - 069a79f4-44e9-4726-a5be-fca90e38aaf5
-```
+- **SQLite / MySQL:** `dze_banks` and `dze_bank_members` tables, created automatically.
+- **FlatFile:** `plugins/DZEconomy/banks.yml` (the original format).
+
+Upgrading from a version that stored banks only in `banks.yml`: on first load the
+file imports into SQLite/MySQL automatically. The legacy file is preserved as
+`banks.yml.imported.bak` after a successful import, so you can roll back by
+restoring it. `/economy migrate` moves banks between backends along with player
+data, and backups/portable snapshots include banks.
+
+Logical bank fields:
 
 | Field | Description |
 |-------|-------------|
@@ -231,8 +231,8 @@ banks:
 - When Vault is installed the same accounts are exposed through the Vault bank
   API, so other plugins see one consistent balance.
 
-The file is written on every bank mutation. Back it up together with
-`data.db` (or your MySQL dump) to keep balances and banks in sync.
+On SQLite/MySQL, back up the database together with the plugin folder. On
+FlatFile, back up `banks.yml` together with the player data files.
 
 ---
 

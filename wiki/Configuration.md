@@ -2,7 +2,7 @@
 
 # Configuration Reference
 
-Configuration reference for DZEconomy v2.3.0. All config files live in `plugins/DZEconomy/`.
+Configuration reference for DZEconomy v2.4.0. All config files live in `plugins/DZEconomy/`.
 
 ---
 
@@ -87,6 +87,7 @@ Where `<cur>` is `money`, `mobcoin`, or `gem`.
 | `transfer.block-during-combat` | Boolean | `true` | Block transfers while combat-tagged |
 | `transfer.allow-self-transfer` | Boolean | `false` | Allow sending currency to yourself |
 | `transfer.offline-payments.enabled` | Boolean | `false` | Allow `/money send` to offline players |
+| `transfer.confirm-threshold` | Double | `-1` | Sends at or above this amount need a confirmation-GUI click. `-1` disables. |
 
 #### Daily Limits
 
@@ -188,6 +189,9 @@ Per-mob rewards live in `mob-rewards.yml`.
 | `updates.check-enabled` | Boolean | `true` | Whether to check for updates |
 | `updates.check-interval` | Integer | `21600` | Check interval in seconds (minimum: 3600) |
 | `updates.modrinth-project-id` | String | `dzeconomy` | Modrinth project ID (change for forks) |
+| `updates.source` | String | `auto` | Update feed: `auto` (DemonZ + Modrinth, newer wins), `demonz`, or `modrinth` |
+| `updates.channel` | String | `stable` | Release channel to follow: `stable`, `rc`, `beta`, or `alpha` |
+| `updates.demonz-project-slug` | String | `dzeconomy` | DemonZ project slug for the DemonZ update feed (change for forks) |
 
 ---
 
@@ -217,8 +221,10 @@ SQLite and MySQL store ledger rows in `dze_transactions`; FlatFile uses
 | `banks.max-per-player` | Integer | `3` | Maximum banks a player can own (`0` = unlimited) |
 | `banks.allow-non-member-deposits` | Boolean | `true` | Allow deposits into banks you do not belong to |
 
-Bank data is stored in `banks.yml` for every backend. Withdrawals and deletion
-respect the currency's `max-balance`.
+Banks persist through the storage backend: `dze_banks` and `dze_bank_members` tables on
+SQLite/MySQL, and `banks.yml` on FlatFile. An existing `banks.yml` imports automatically
+on first load into SQLite/MySQL and is then archived as `banks.yml.imported.bak`.
+Withdrawals and deletion respect the currency's `max-balance`.
 
 ---
 

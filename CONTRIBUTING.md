@@ -79,7 +79,7 @@ cd DZEconomy
 ./gradlew shadowJar -x test
 ```
 
-The JAR will be in `build/libs/DZEconomy-2.3.0.jar`.
+The JAR will be in `build/libs/DZEconomy-2.4.0.jar`.
 
 ### Project Structure
 

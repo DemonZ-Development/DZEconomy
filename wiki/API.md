@@ -2,7 +2,7 @@
 
 # Developer API
 
-Integrate other plugins with the DZEconomy API v2.3.0.
+Integrate other plugins with the DZEconomy API v2.4.0.
 
 ---
 
@@ -39,7 +39,7 @@ Every method that modifies a balance is thread-safe and uses per-player locks.
     <dependency>
         <groupId>com.github.DemonZ-Development</groupId>
         <artifactId>DZEconomy</artifactId>
-        <version>2.3.0</version>
+        <version>2.4.0</version>
         <scope>provided</scope>
     </dependency>
 </dependencies>
@@ -55,7 +55,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'com.github.DemonZ-Development:DZEconomy:2.3.0'
+    compileOnly 'com.github.DemonZ-Development:DZEconomy:2.4.0'
 }
 ```
 
@@ -469,7 +469,7 @@ Balance methods are thread-safe. Bukkit calls like `player.sendMessage()` are no
 
 | API Version | Plugin Version | Notes |
 |-------------|----------------|-------|
-| 2 | 2.0.0 – 2.3.0 | Initial public API; 2.3.0 adds events and manager access without bumping the API version |
+| 2 | 2.0.0 – 2.4.0 | Initial public API; 2.4.0 adds events and manager access without bumping the API version |
 
 Check it at runtime if you rely on newer features:
 

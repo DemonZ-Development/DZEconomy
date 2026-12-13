@@ -10,10 +10,10 @@
 
 ### Multi-Currency Economy Plugin for Minecraft
 
-[![Version](https://img.shields.io/badge/version-2.3.0-gold?style=for-the-badge)](https://github.com/DemonZ-Development/DZEconomy/releases)
+[![Version](https://img.shields.io/badge/version-2.4.0-gold?style=for-the-badge)](https://github.com/DemonZ-Development/DZEconomy/releases)
 [![License](https://img.shields.io/badge/license-GPL%20v3-blue?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.en.html)
 [![Java](https://img.shields.io/badge/java-17+-orange?style=for-the-badge)](https://adoptium.net/)
-[![Paper](https://img.shields.io/badge/paper-1.20.4--26.3-green?style=for-the-badge)](https://papermc.io/)
+[![Paper](https://img.shields.io/badge/paper-1.20.4--26.4-green?style=for-the-badge)](https://papermc.io/)
 
 [![Modrinth](https://img.shields.io/badge/Modrinth-Download-brightgreen?style=for-the-badge&logo=modrinth)](https://modrinth.com/plugin/dzeconomy)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/invite/GYsTt96ypf)
@@ -23,11 +23,11 @@
 
 ---
 
-DZEconomy is a practical, high-performance economy plugin built for **Paper 1.20.4 – 26.3**, **Spigot**, **Folia**, and **Purpur**. It gives you three independent currencies out of the box: **Money**, **MobCoins**, and **Gems**, with configurable symbols, starting balances, and transaction limits. LuckPerms rank multipliers, combat tagging, PvP loot stealing, mob rewards, currency conversion, and SQLite/MySQL storage are included without extra dependencies.
+DZEconomy is a practical, high-performance economy plugin built for **Paper 1.20.4 - 26.4**, **Spigot**, **Folia**, and **Purpur**. It gives you three independent currencies out of the box: **Money**, **MobCoins**, and **Gems**, with configurable symbols, starting balances, and transaction limits. LuckPerms rank multipliers, combat tagging, PvP loot stealing, mob rewards, currency conversion, and SQLite/MySQL storage are included without extra dependencies.
 
-The 2.3.0 build adds an auditable transaction ledger, transaction history, shared bank accounts, a wallet GUI, recurring payouts, Discord webhooks, Redis multi-server sync, cached leaderboards, and offline payments — still in one jar with no required dependencies.
+2.4.0 is a combined release (there are no standalone 2.2.0/2.3.0 releases). It adds an auditable transaction ledger, transaction history, shared bank accounts, a wallet GUI with history and bank screens, recurring payouts, Discord webhooks, Redis multi-server sync, cached leaderboards, offline payments, multi-group rank resolution with optional multiplier stacking, large-transfer confirmations, and a dual-source (DemonZ + Modrinth) update checker — still in one jar with no required dependencies.
 
-The build is compiled against the Paper 26.3 API (JDK 25) while still emitting Java 17 bytecode, so one jar runs on every supported server from 1.20.4 through 26.3 — including servers that are not yet on Java 25.
+The build is compiled against the Paper 26.4 API (JDK 25) while still emitting Java 17 bytecode, so one jar runs on every supported server from 1.20.4 through 26.4 — including servers that are not yet on Java 25.
 
 ---
 
@@ -36,24 +36,24 @@ The build is compiled against the Paper 26.3 API (JDK 25) while still emitting J
 | Area | Details |
 |------|---------|
 | Currencies | Money, MobCoins, Gems — each with its own symbol, decimals, and limits |
-| Rank system | LuckPerms multipliers, tax rates, and combat-tag bypass per rank |
+| Rank system | LuckPerms multi-group resolution, multipliers with optional stacking, tax rates, perks, and combat-tag bypass per rank |
 | Economy safety | Combat tagging, blocked actions, minimum balance protection, world blacklists |
 | Storage | SQLite by default, plus MySQL with HikariCP and FlatFile migration |
 | Audit & history | Batched transaction ledger, paginated history, supply/tax/audit reports, retention and purge |
-| Banks & wallet | Shared bank accounts (Vault-compatible) and a configurable wallet GUI |
+| Banks & wallet | Shared bank accounts (Vault-compatible, stored in the active backend) and a configurable wallet GUI with history/bank screens |
 | Automation | Recurring payouts, Discord-compatible webhooks, Redis multi-server sync |
-| Compatibility | Minecraft 1.20.4 – 26.3 on Bukkit, Spigot, Paper, Purpur, and Folia |
+| Compatibility | Minecraft 1.20.4 - 26.4 on Bukkit, Spigot, Paper, Purpur, and Folia |
 | Runtime | Java 17+ (Java 25 required by Paper 26.1+) |
 
-### Minecraft 26.3 readiness
+### Minecraft 26.4 readiness
 
-DZEconomy 2.3.0 keeps the 2.2.0 compatibility baseline: it is compiled against
-the Paper 26.3 API with JDK 25, but the jar still contains Java 17 bytecode. One
-artifact therefore works on Minecraft 1.20.4 through 26.3 and on Java 17, 21, or
+DZEconomy 2.4.0 is compiled against
+the Paper 26.4 API with JDK 25, but the jar still contains Java 17 bytecode. One
+artifact therefore works on Minecraft 1.20.4 through 26.4 and on Java 17, 21, or
 25 servers. Version detection understands both `1.x` and the new year-based
 `26.x` scheme.
 
-See [docs/26.3-READINESS.md](docs/26.3-READINESS.md) for the verification details.
+See [docs/26.4-READINESS.md](docs/26.4-READINESS.md) for the verification details.
 
 ---
 
@@ -170,7 +170,7 @@ See the [Configuration Wiki](https://github.com/DemonZ-Development/DZEconomy/wik
 ## Quick setup
 
 1. Download the latest release from [Modrinth](https://modrinth.com/plugin/dzeconomy) or [GitHub Releases](https://github.com/DemonZ-Development/DZEconomy/releases)
-2. Place `DZEconomy-2.3.0.jar` in `plugins/`
+2. Place `DZEconomy-2.4.0.jar` in `plugins/`
 3. Restart once
 4. Edit `plugins/DZEconomy/config.yml`
 5. Run `/economy reload`
@@ -191,7 +191,7 @@ Hook into DZEconomy from your own plugins with a clean API.
 <dependency>
     <groupId>com.github.DemonZ-Development</groupId>
     <artifactId>DZEconomy</artifactId>
-    <version>2.3.0</version>
+    <version>2.4.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -203,7 +203,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'com.github.DemonZ-Development:DZEconomy:2.3.0'
+    compileOnly 'com.github.DemonZ-Development:DZEconomy:2.4.0'
 }
 ```
 
@@ -224,7 +224,7 @@ See the [API Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/API) for
 
 ## Building from source
 
-- JDK 25 (required to compile against the Paper 26.3 API)
+- JDK 25 (required to compile against the Paper 26.4 API)
 - Git
 
 ```bash
@@ -233,7 +233,7 @@ cd DZEconomy
 ./gradlew build
 ```
 
-The output jar is `build/libs/DZEconomy-2.3.0.jar`. It contains Java 17 bytecode so it
+The output jar is `build/libs/DZEconomy-2.4.0.jar`. It contains Java 17 bytecode so it
 runs on Java 17+ servers. Tests use MockBukkit 1.20 and run on a Java 21 launcher;
 Gradle provisions the Java 21 toolchain automatically (see `settings.gradle`).
 
@@ -252,7 +252,7 @@ Gradle provisions the Java 21 toolchain automatically (see `settings.gradle`).
 
 ---
 
-DZEconomy v2.3.0 — Made by [DemonZ Development](https://github.com/DemonZ-Development)
+DZEconomy v2.4.0 — Made by [DemonZ Development](https://github.com/DemonZ-Development)
 
 [⬆ Back to Top](#dzeconomy)
 

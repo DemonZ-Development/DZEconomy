@@ -13,7 +13,7 @@ body:
     attributes:
       label: DZEconomy Version
       description: Which version of DZEconomy are you using?
-      placeholder: "2.3.0"
+      placeholder: "2.4.0"
     validations:
       required: true
 

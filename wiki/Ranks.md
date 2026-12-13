@@ -30,10 +30,13 @@ Ranks give players multipliers and perks based on their LuckPerms group. A rank 
 
 ### How It Works
 
-1. When a player earns currency, DZEconomy asks LuckPerms for their primary group.
-2. If that group matches a rank in `ranks.yml`, the rank's multipliers apply.
-3. If there is no match, the player falls back to `default`.
-4. Group lookups are cached for 30 seconds, then refreshed.
+1. When a player earns currency, DZEconomy asks LuckPerms for all of their groups.
+2. Every group that matches a rank in `ranks.yml` is considered. The highest-priority
+   rank wins by default; the primary group breaks priority ties.
+3. Multipliers can optionally stack across matched ranks (`multiplier-stacking`).
+4. If nothing matches, the player falls back to `default`.
+5. Group lookups are cached for 30 seconds, then refreshed. A LuckPerms recalculate
+   event refreshes resolution (and any attached rank permissions) immediately.
 
 ### Setup
 
@@ -99,11 +102,11 @@ rank_name:
 | Property | Type | Description |
 |----------|------|-------------|
 | `display-name` | String | Friendly name with color codes |
-| `priority` | Integer | Stored for future multi-group support; resolution uses the primary group only |
+| `priority` | Integer | Higher wins when several ranks match. Ties prefer the primary group |
 | `multipliers` | Section | Per-currency reward multipliers |
 | `currencies.<id>.transfer-tax` | Double | Per-currency transfer fee as a fraction (`0.05` = 5%). Optional |
 | `perks` | Section | Special perks for this rank (all enforced except where noted) |
-| `permissions` | List | Documented only; not attached automatically (planned) |
+| `permissions` | List | Attached automatically only when `auto-attach-permissions: true` |
 
 ### Perk Details
 
@@ -233,12 +236,17 @@ The rank key must match the LuckPerms group name exactly. If your LuckPerms grou
 
 When a player earns currency, DZEconomy resolves their rank:
 
-1. Ask LuckPerms for the player's primary group.
-2. Find the matching rank in `ranks.yml`.
-3. Apply that rank's multipliers and perks.
-4. No match found? Use `default`.
+1. Ask LuckPerms for all of the player's groups.
+2. Collect every matching rank from `ranks.yml`.
+3. The highest-priority rank provides perks, transfer tax, cooldown, and daily-limit
+   effects. The primary group breaks priority ties. No match found? Use `default`.
+4. Multipliers use the top-level `multiplier-stacking` mode: `highest` (default, only
+   the winning rank counts), `multiply` (product of all matched multipliers), or `add`
+   (bonuses summed onto 1.0). Stacked results are capped at 100x.
+5. With `auto-attach-permissions: true`, the winning rank's `permissions` list is
+   attached and removed again on quit, rank change, reload, or disable.
 
-Group changes are picked up within the 30-second cache window. A LuckPerms data recalculate event clears the cache immediately.
+Group changes are picked up within the 30-second cache window. A LuckPerms data recalculate event clears the cache and re-resolves immediately.
 
 ---
 

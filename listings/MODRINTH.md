@@ -2,7 +2,7 @@
 
 # DZEconomy — Multi-Currency Economy Plugin
 
-**Three currencies, rank multipliers, combat tagging, mob rewards, an auditable ledger, shared banks, and full Folia support. Runs on Minecraft 1.20.4 through 26.3.**
+**Three currencies, rank multipliers, combat tagging, mob rewards, an auditable ledger, shared banks, and full Folia support. Runs on Minecraft 1.20.4 through 26.4.**
 
 ---
 
@@ -54,7 +54,7 @@
 
 ## Quick Start
 
-1. Download and place `DZEconomy-2.3.0.jar` in your `plugins/` folder
+1. Download and place `DZEconomy-2.4.0.jar` in your `plugins/` folder
 2. Restart your server
 3. Players can immediately use `/money`, `/mobcoin`, `/gem`
 4. Customize `config.yml`, `ranks.yml`, and `mob-rewards.yml`
@@ -128,10 +128,10 @@ New players start with **$500.00** by default. That is configurable.
 | Requirement | Minimum |
 |-------------|---------|
 | Java | 17 or newer (21 recommended; 25 for Minecraft 26.1+) |
-| Minecraft | 1.20.4 – 26.3 |
+| Minecraft | 1.20.4 - 26.4 |
 | Server Software | Bukkit, Spigot, Paper, Folia, or Purpur |
 
-The same jar runs on servers from Java 17 up to Java 25, and from Minecraft 1.20.4 through 26.3. The plugin is compiled against the Paper 26.3 API but emits Java 17 bytecode.
+The same jar runs on servers from Java 17 up to Java 25, and from Minecraft 1.20.4 through 26.4. The plugin is compiled against the Paper 26.4 API but emits Java 17 bytecode.
 
 ## Optional Dependencies
 
@@ -159,4 +159,4 @@ GNU General Public License v3.0
 
 ---
 
-*DZEconomy v2.3.0 by DemonZ Development*
+*DZEconomy v2.4.0 by DemonZ Development*

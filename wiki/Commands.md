@@ -2,7 +2,7 @@
 
 # Commands Reference
 
-Command reference for DZEconomy v2.3.0. All commands support tab completion.
+Command reference for DZEconomy v2.4.0. All commands support tab completion.
 
 ---
 
@@ -252,6 +252,16 @@ The GUI shows every enabled currency plus buttons for transaction history and
 your banks. Configure title, size, materials, and slots under `wallet` in
 `config.yml`.
 
+The history button opens a paginated GUI history (36 entries per page, newest
+first; the chat `/money history` output is unchanged). The banks button opens
+your bank list; clicking a bank opens its detail screen with Deposit and
+Withdraw buttons. Amounts for GUI deposits/withdrawals are typed in chat
+(a number, `all`, or `cancel`; the prompt expires after 30 seconds).
+
+Sends at or above `transfer.confirm-threshold` (default `-1`, disabled) first
+open a confirmation GUI with the recipient and amount. All normal checks
+(cooldowns, combat tag, daily limits, balance) run again when you confirm.
+
 ---
 
 ## Bank Commands
@@ -271,10 +281,12 @@ by default; set `banks.enabled: true` in `config.yml`.
 | `/bank removemember <name> <player>` | Remove a member (owner) | `dzeconomy.bank` |
 | `/bank info <name>` | Owner, member count, and balance | `dzeconomy.bank` |
 
-Admins with `dzeconomy.bank.admin` can manage any bank. Bank data lives in
-`banks.yml`; when Vault is installed the same accounts are exposed through
-Vault's bank API. Withdrawals are rejected if crediting your wallet would exceed
-the currency's `max-balance`.
+Admins with `dzeconomy.bank.admin` can manage any bank. Bank data lives in the
+storage backend (`dze_banks` tables on SQLite/MySQL, `banks.yml` on FlatFile);
+when Vault is installed the same accounts are exposed through Vault's bank API.
+Withdrawals are rejected if crediting your wallet would exceed the currency's
+`max-balance`. The wallet GUI's bank screens offer the same deposit/withdraw
+operations without typing commands.
 
 ---
 
@@ -297,7 +309,7 @@ View plugin information.
 **Example Output:**
 ```
 ─────────────────────────────────
-  DZEconomy v2.3.0
+  DZEconomy v2.4.0
   
   Currencies:
     ▸ money - Enabled ($)
@@ -326,10 +338,10 @@ View detailed version information.
 ─────────────────────────────────
   DZEconomy Version Info
 
-  ▸ Installed: v2.3.0
-  ▸ Minecraft: 26.3 (year-based)
-  ▸ Server: Paper 26.3 (26.3.build.214-stable)
-  ▸ Bukkit API: 26.3.build.214-stable
+  ▸ Installed: v2.4.0
+  ▸ Minecraft: 26.4 (year-based)
+  ▸ Server: Paper 26.4 (26.4.build.67-alpha)
+  ▸ Bukkit API: 26.4.build.67-alpha
   ▸ Java: 25.0.4
 ─────────────────────────────────
 ```

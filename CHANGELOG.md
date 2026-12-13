@@ -6,156 +6,99 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [2.3.0] — 2026-10-23
+## [2.4.0] — 2026-12-14
 
-This release turns DZEconomy into a complete economy platform: auditable
-transactions, public API events, shared bank accounts, a wallet GUI, recurring
-payouts, webhooks, multi-server Redis sync, offline payments, and cached
-leaderboards. Everything remains in one jar and the same Java 17 bytecode runs
-from Minecraft 1.20.4 through 26.3.
+This is a combined release. Everything staged for 2.2.0 and 2.3.0 ships here for the
+first time, together with the 2.4.0 work below. There are no separate 2.2.0 or 2.3.0
+releases. Upgrading users come from 2.1.3.
 
-### Added
+The build compiles against the Paper 26.4 API with JDK 25 (latest resolved build:
+`26.4.build.67-alpha`) while still emitting Java 17 bytecode, so one jar runs on every
+supported server from Minecraft 1.20.4 through 26.4, including servers not yet on Java 25.
+`api-version` stays at `1.20`.
 
-- **Transaction ledger.** Every balance change can be written to an auditable
-  ledger (`dze_transactions` for SQLite/MySQL, `transactions.yml` for FlatFile)
-  with signed deltas, counterparties, balances after, and a transaction type.
-  Entries are batched asynchronously and optional retention purges old rows.
-- **Public API events.** `BalanceChangeEvent` is cancellable and fires before a
-  balance is modified; `EconomyTransactionEvent` fires for every ledger entry.
-  Both are safe for third-party integrations and are documented on the API page.
-- **Transaction history.** `/money history [player] [page]` and the matching
-  `/mobcoin` and `/gem` commands show recent activity. `/economy history
-  <player> [page]` provides the admin view.
-- **Banks.** `/bank create`, `delete`, `deposit`, `withdraw`, `addmember`,
-  `removemember`, `balance`, `info` and `list` manage shared accounts persisted
-  in `banks.yml`. Vault's bank API is fully backed by the same accounts.
-- **Wallet GUI.** `/wallet` (or `/money wallet`) opens a configurable overview
-  with every enabled currency, a history button, and a bank shortcut. The GUI
-  is identified by its inventory holder rather than by title.
-- **Recurring payouts.** Configurable interval, amount, currency, permission,
-  minimum playtime, and notifications. Entries use the `PAYOUT` ledger type and
-  `/economy payout run|status` can trigger or inspect a round.
-- **Discord-compatible webhooks.** Asynchronous transaction notifications with
-  filters for type and minimum amount, optional UUID display, and a custom
-  server name. Delivery never blocks a balance change.
-- **Redis multi-server sync.** Optional pub/sub synchronisation using a built-in
-  RESP client (no Jedis/Lettuce dependency). Only signed balance deltas are
-  broadcast, with echo suppression and automatic reconnect.
-- **Offline payments.** `transfer.offline-payments.enabled` lets `/money send`
-  target players who are offline; a dedicated confirmation message is shown.
-- **Cached leaderboards.** A shared TTL cache powers `/money top` and
-  `/economy baltop` so scoreboards and placeholders do not hit storage on every
-  update.
-- **Economy reports and maintenance.** `/economy supply`, `tax`, `audit`,
-  `purge <days> confirm`, and `restore <snapshot|list>` give staff visibility and
-  safe recovery tools. `backup` now also writes a portable JSON balances
-  snapshot, and restore creates a safety snapshot before applying one.
-- **Richer PlaceholderAPI placeholders.** Net worth, bank balance/count,
-  transaction count, per-currency position, and cached top entries:
-  `%dz_top_<currency>_<n>%`, `%dz_top_<currency>_<n>_name%`,
-  `%dz_top_<currency>_<n>_short%`, and `%dz_<currency>_position%`.
-- **Language overlays and formatting.** `messages_es.yml` ships as an example
-  overlay; set `language: es` to use it. MiniMessage tags are parsed when
-  Adventure is available, and `bedrock.strip-hex` removes `&#RRGGBB` colours for
-  clients that need them removed.
-- **New config sections.** `transactions`, `banks`, `webhooks`, `payouts`,
-  `wallet`, `leaderboard`, `sync`, `bedrock`, `messages`, and
-  `transfer.offline-payments`.
+### Minecraft 26.4 support
 
-### Changed
+- Version detection understands both `1.x` and year-based `26.x` strings
+  (`MinecraftVersion`); year-based releases are treated as modern for capability checks.
+- Compile target moved to the Paper 26.4 API so upstream removals surface at build time.
+- CI and JitPack build with JDK 25; tests run on the Java 21 launcher with MockBukkit 1.20.
 
-- `/money top` and `/economy baltop` read from the leaderboard cache.
-- `/economy reload` now reloads the ledger, webhooks, payouts, Redis sync,
-  leaderboard cache, and language overlay in addition to the existing config.
-- `/economy info` reports the active language; bStats includes storage,
-  language, ledger, bank, webhook, sync, and enabled-currency charts.
-- Version bumped to **2.3.0** across the build, plugin metadata, docs, and
-  marketplace listings.
+### Economy platform (staged 2.3.0 work, first release here)
+
+- **Transaction ledger.** Balance changes are written to an auditable ledger
+  (`dze_transactions` for SQLite/MySQL, `transactions.yml` for FlatFile) with signed
+  deltas, counterparties, balances after, and transaction type. Writes are batched
+  asynchronously; retention purge is configurable.
+- **Public API events.** Cancellable `BalanceChangeEvent` fires before a balance changes;
+  `EconomyTransactionEvent` fires for every ledger entry.
+- **Transaction history and reports.** `/money history`, `/economy history`, and staff
+  reports (`supply`, `tax`, `audit`, `purge`, `restore`) backed by the ledger.
+- **Shared banks and wallet GUI.** `/bank` commands backed by the same accounts Vault's
+  bank API uses; `/wallet` opens a holder-identified GUI.
+- **Automation.** Recurring payouts, Discord-compatible webhooks, optional Redis pub/sub
+  sync (built-in RESP client, no Jedis/Lettuce), offline payments, cached leaderboards.
+- **Placeholders and i18n.** Net-worth, bank, position, and top-entry placeholders;
+  language overlays with per-key fallback (`messages_es.yml` ships as an example);
+  MiniMessage parsing when Adventure is present.
+
+### Ranks completion
+
+- **Multi-group resolution.** All of a player's LuckPerms groups are considered; the
+  highest-priority matching rank wins, with the primary group breaking ties.
+- **Multiplier stacking.** New `multiplier-stacking` option in `ranks.yml`
+  (`highest` default, `multiply`, `add`). Perks, tax, cooldown, and daily-limit effects
+  always come from the highest-priority rank. Stacked results cap at 100x.
+- **Permission auto-attach.** Opt-in `auto-attach-permissions` attaches each rank's
+  `permissions` list with a `PermissionAttachment`, removed on quit, rank change, and
+  disable. Defaults to off.
+
+### Bank storage parity
+
+- Banks now persist through the storage backend (`dze_banks`, `dze_bank_members` tables
+  on SQLite/MySQL; `banks.yml` remains the FlatFile representation).
+- Existing `banks.yml` data imports into SQLite/MySQL automatically on first load; the
+  legacy file is archived as `banks.yml.imported.bak` after a successful import.
+- `/economy migrate` moves banks between backends. Backups and portable snapshots include
+  banks; restoring an older snapshot without a banks section leaves banks untouched.
+
+### GUI completion
+
+- Wallet history and bank buttons now open real GUI screens: paginated transaction
+  history, a bank list, and a per-bank screen with deposit/withdraw prompts answered in chat.
+- Large transfers can require a confirmation click: set `transfer.confirm-threshold`
+  (amount at or above which confirmation is required; `-1` disables).
+
+### Dual-source update checker
+
+- Update checks query both the DemonZ API and the Modrinth API in `auto` mode and offer
+  the newer compatible semantic version, filtered by loader, Minecraft version, and channel.
+- New `updates.source` (`auto`/`demonz`/`modrinth`), `updates.channel`
+  (`stable`/`rc`/`beta`/`alpha`), and `updates.demonz-project-slug` settings.
+- Selection compares parsed semantic versions, so stale mirrors and downgrades never
+  trigger false update notices. Network failures log once and never block startup.
+
+### Upgrade notes (from 2.1.3)
+
+- `config-version` moves from 3 to 4. `ConfigMigrator` backs up `config.yml` first and
+  adds defaults for everything new; existing values are preserved.
+- No permission removals and no API signature changes. `CurrencyType` remains a
+  three-value enum in the 2.x line.
+- Rollback: restore the backed-up config, keep `banks.yml`/`banks.yml.imported.bak`,
+  and reinstall the 2.1.3 jar. New database tables are additive and ignored by 2.1.3.
 
 ### Fixed
 
-- Bank withdrawals cannot push a wallet past `max-balance`; a failed wallet
-  credit rolls the bank balance back.
-- Bank operations are serialised so concurrent deposits/withdrawals and
-  membership changes cannot corrupt `banks.yml`.
-- Redis deltas are applied on the server thread and only for already-cached
-  accounts, avoiding both cross-thread access and double application.
-- Webhook names come from cached player data, so delivery threads never touch
-  the server's offline-player lookup.
+- Bank withdrawals cannot push a wallet past `max-balance`; failed credits roll back.
+- Bank operations are serialised, so concurrent deposits and membership changes cannot
+  corrupt stored banks.
+- Redis deltas apply on the server thread for already-cached accounts only.
+- Webhook delivery never touches the server's offline-player lookup and never blocks a
+  balance change.
 - Language overlays fall back key-by-key to `messages.yml`.
+- Modrinth update check no longer queries the invalid `game_versions=["any"]` filter.
+- Removed dead GUI cleanup code that called the removed `InventoryView#getTitle()`.
 
-## [2.2.0] — 2026-10-23
-
-DZEconomy is ready for Minecraft 26.3 and Paper's year-based version scheme. The
-plugin is now compiled against the Paper 26.3 API with JDK 25 while continuing to
-emit Java 17 bytecode, so the same jar runs on Minecraft 1.20.4 through 26.3.
-The build was smoke-tested on Paper 26.3 build 214 (Java 25) and Paper 1.20.4
-build 499 (Java 21).
-
-### Added
-
-- **Minecraft 26.x version support.** A new `MinecraftVersion` parser understands
-  both the legacy `1.20.4-R0.1-SNAPSHOT` scheme and the year-based
-  `26.3`, `26.3.1`, and `26.3.build.214-stable` schemes. Feature adapter selection,
-  startup logging, and `/economy version` all use it.
-- **26.3 startup diagnostics.** The console now reports the detected Minecraft and
-  platform versions, and warns when the server is older than the supported
-  1.20 baseline.
-- **Version parser tests** covering legacy strings, 26.x builds, pre-releases,
-  comparison, and invalid input.
-- **`/economy version` Minecraft details.** The command shows the detected
-  Minecraft version and flags year-based releases.
-
-### Changed
-
-- **Build modernisation.** Compiles against `io.papermc.paper:paper-api:26.3.build.+`
-  using a JDK 25 toolchain, while `options.release = 17` keeps the published jar
-  compatible with Java 17+ servers.
-- **Gradle 9.8.2** and Shadow `9.6.1` (the old Goooler shadow plugin does not
-  support Gradle 9).
-- **Java toolchain auto-provisioning** via the Foojay resolver. Tests continue to
-  run on a Java 21 launcher against MockBukkit 1.20.
-- **CI and JitPack** now build with JDK 25 and run the test suite.
-- `plugin.yml` keeps `api-version: '1.20'` on purpose: setting it to `26.3` would
-  prevent the jar from loading on 1.20.4 – 1.21.x servers.
-- **Package layout.** The Maven group is `org.demonz.dev` and all packages use
-  `org.demonz.dev.dzeconomy` (including the shaded `libs` prefix and `plugin.yml`).
-  API users need to update imports. JitPack documentation still uses
-  `com.github.DemonZ-Development` because JitPack serves GitHub builds under that
-  group.
-- **Rank perks are enforced.** `bypass-combat-tag`, `reduced-cooldown`,
-  `increased-daily-limit`, and Money `interest` (via `InterestTask`) now apply to
-  send/accept. Transfer-tax overrides are documented. Permission auto-grant and
-  multi-group priority are still planned.
-
-### Fixed
-
-- **Modrinth update checker.** Removed the invalid `game_versions=["any"]` query,
-  filtered results to the plugin's loaders, and selected the newest release by
-  publish date instead of trusting API ordering.
-- **Removed dead GUI cleanup code** that called the deprecated and removed
-  `InventoryView#getTitle()` in `PlayerQuitListener` and `RequestTimeoutTask`.
-- **Removed duplicate test dependencies and stale repository configuration.**
-- New players no longer get starting balances after a storage error. The
-  new-player flag is only set when no record exists.
-- Placeholders are served from cache with async warm-up instead of blocking reads.
-- Vault lookups no longer create junk accounts for unknown names.
-  `createPlayerAccount` creates explicitly. Bad amounts rejected. Money scale used
-  for digits/format.
-- Disabled currencies are skipped everywhere, not just hidden in `/economy info`.
-- `min-transaction`, `max-balance`, daily limits, and the
-  `below-minimum`/`daily-limit-reached` messages are wired into
-  send/request/accept.
-- PvP loot rounding uses the currency scale. Amount displays use it too.
-- `/economy payall` checks `dzeconomy.admin.payall` like the docs say.
-- `/economy status` shows the active backend and reload warns when
-  `storage.type` was changed without migrating.
-- Mob rewards: name captured on the event thread, `ThreadLocalRandom` rolls,
-  immutable config snapshots, inverted ranges fixed.
-- Folia schedule failures no longer fall through to the Bukkit scheduler.
-- FlatFile sweeps orphaned `*.yml.tmp` files on startup.
-- `migrate yaml` works end to end. Rank reload re-resolves properly. Lock map
-  evicted on unload. Baltop pages capped at 100.
 
 ## [2.1.3] — 2026-08-05
 
@@ -267,9 +210,9 @@ DZEconomy v2.0.0 is a ground-up rewrite of the plugin with a modern architecture
 
 ---
 
-[2.3.0]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v2.3.0
-[2.2.0]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v2.2.0
+[2.4.0]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v2.4.0
 [2.1.3]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v2.1.3
 [2.1.0]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v2.1.0
 [2.0.0]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v2.0.0
 [1.0.0]: https://github.com/DemonZ-Development/DZEconomy/releases/tag/v1.0.0
+
