@@ -337,19 +337,19 @@ public class EntityDeathListener implements Listener {
             final double finalGem = roundToCurrency(CurrencyType.GEM, gemBase * rankMultiplierGem);
 
             if (finalMobcoin > 0 && cm.isCurrencyEnabled(CurrencyType.MOBCOIN)) {
-                if (cm.addBalance(killerUuid, CurrencyType.MOBCOIN, finalMobcoin)) {
+                if (cm.addBalance(killerUuid, CurrencyType.MOBCOIN, finalMobcoin, org.demonz.dev.dzeconomy.transaction.TransactionType.MOB_REWARD)) {
                     notifyReward(rewardPlayer, finalMobcoin, CurrencyType.MOBCOIN, mobDisplayName, customMessage);
                 }
             }
 
             if (finalMoney > 0 && cm.isCurrencyEnabled(CurrencyType.MONEY)) {
-                if (cm.addBalance(killerUuid, CurrencyType.MONEY, finalMoney)) {
+                if (cm.addBalance(killerUuid, CurrencyType.MONEY, finalMoney, org.demonz.dev.dzeconomy.transaction.TransactionType.MOB_REWARD)) {
                     notifyReward(rewardPlayer, finalMoney, CurrencyType.MONEY, mobDisplayName, customMessage);
                 }
             }
 
             if (finalGem > 0 && cm.isCurrencyEnabled(CurrencyType.GEM)) {
-                if (cm.addBalance(killerUuid, CurrencyType.GEM, finalGem)) {
+                if (cm.addBalance(killerUuid, CurrencyType.GEM, finalGem, org.demonz.dev.dzeconomy.transaction.TransactionType.MOB_REWARD)) {
                     notifyReward(rewardPlayer, finalGem, CurrencyType.GEM, mobDisplayName, customMessage);
                 }
             }

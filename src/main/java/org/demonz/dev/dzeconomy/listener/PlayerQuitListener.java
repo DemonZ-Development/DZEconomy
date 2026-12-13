@@ -45,13 +45,6 @@ public class PlayerQuitListener implements Listener {
             plugin.getPlaceholderExpansion().removePlayerCache(uuid);
         }
 
-        if (player.getOpenInventory() != null && player.getOpenInventory().getTitle() != null) {
-            String title = player.getOpenInventory().getTitle();
-            if (title.contains("Request") || title.contains(MessagesUtil.colorize("&6Request"))) {
-                player.closeInventory();
-            }
-        }
-
         java.util.List<CurrencyRequest> requestsFrom = cm.getRequestsFrom(uuid);
         for (CurrencyRequest request : requestsFrom) {
             cm.removeRequest(request.getRequestedPlayer(), request);

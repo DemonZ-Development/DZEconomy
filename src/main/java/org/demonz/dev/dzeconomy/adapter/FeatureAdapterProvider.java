@@ -2,8 +2,7 @@ package org.demonz.dev.dzeconomy.adapter;
 
 import org.demonz.dev.dzeconomy.adapter.impl.LegacyFeatureAdapter;
 import org.demonz.dev.dzeconomy.adapter.impl.ModernFeatureAdapter;
-
-import org.bukkit.Bukkit;
+import org.demonz.dev.dzeconomy.util.MinecraftVersion;
 
 import java.util.logging.Logger;
 
@@ -16,26 +15,16 @@ public final class FeatureAdapterProvider {
     }
 
     static FeatureAdapter detect() {
-        int[] mc = parseMinecraftVersion();
-        if (mc != null && (mc[0] < 1 || (mc[0] == 1 && mc[1] < 16))) {
+        MinecraftVersion version = MinecraftVersion.detect();
+        if (version != null && version.isLegacyColorApi()) {
+            LOGGER.info("Detected Minecraft " + version.getDisplayVersion()
+                    + " - using legacy color/player adapter");
             return new LegacyFeatureAdapter();
         }
-        return new ModernFeatureAdapter();
-    }
-
-    private static int[] parseMinecraftVersion() {
-        try {
-            String version = Bukkit.getBukkitVersion();
-            if (version == null || version.isEmpty()) {
-                return null;
-            }
-            String[] dash = version.split("-");
-            String[] parts = dash[0].split("\\.");
-            int major = Integer.parseInt(parts[0]);
-            int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
-            return new int[]{major, minor};
-        } catch (Throwable t) {
-            return null;
+        if (version != null) {
+            LOGGER.info("Detected Minecraft " + version.getDisplayVersion()
+                    + " - using modern feature adapter");
         }
+        return new ModernFeatureAdapter();
     }
 }

@@ -62,28 +62,12 @@ public class RequestTimeoutTask implements Runnable {
                             "%player%", getPlayerName(expiredRequest.getRequester()),
                             "%amount%", String.format("%,.2f", expiredRequest.getAmount()),
                             "%currency%", expiredRequest.getCurrencyType().name().toLowerCase());
-
-                    closeRequestGUI(requested);
                 });
             }
         }
 
         if (!expiredRequests.isEmpty()) {
             plugin.getLogger().info("[RequestTimeout] Cleaned up " + expiredRequests.size() + " expired request(s).");
-        }
-    }
-
-    private void closeRequestGUI(Player player) {
-        try {
-            if (player.getOpenInventory() != null && player.getOpenInventory().getTitle() != null) {
-                String title = player.getOpenInventory().getTitle();
-                if (title.contains("Request")) {
-                    player.closeInventory();
-                }
-            }
-        } catch (Exception e) {
-            
-            plugin.getLogger().warning("[RequestTimeout] Failed to close GUI for " + player.getName() + ": " + e.getMessage());
         }
     }
 
