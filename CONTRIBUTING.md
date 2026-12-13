@@ -56,9 +56,11 @@ Have an idea? [Open a feature request](https://github.com/DemonZ-Development/DZE
 
 ### Prerequisites
 
-- Java 21 (JDK) — [Adoptium](https://adoptium.net/)
+- JDK 25 — [Adoptium](https://adoptium.net/) (required to compile against the Paper 26.3 API)
 - Git
 - An IDE (IntelliJ IDEA recommended)
+
+Gradle provisions the Java 21 toolchain used for tests automatically.
 
 ### Building
 
@@ -67,17 +69,17 @@ Have an idea? [Open a feature request](https://github.com/DemonZ-Development/DZE
 git clone https://github.com/YOUR_USERNAME/DZEconomy.git
 cd DZEconomy
 
-# Build with Gradle
-./gradlew shadowJar
+# Build and test with Gradle
+./gradlew build
 
-# Run tests
+# Run tests only
 ./gradlew test
 
 # Build without tests (faster)
 ./gradlew shadowJar -x test
 ```
 
-The JAR will be in `build/libs/DZEconomy-2.1.3.jar`.
+The JAR will be in `build/libs/DZEconomy-2.3.0.jar`.
 
 ### Project Structure
 
@@ -86,17 +88,21 @@ DZEconomy/
 ├── src/main/java/org/demonz/dev/dzeconomy/
 │   ├── DZEconomy.java          # Main plugin class
 │   ├── api/                    # Public API
+│   ├── bank/                   # Shared bank accounts
 │   ├── command/                # Command handlers
 │   ├── config/                 # Configuration management
 │   ├── currency/               # Currency system
 │   ├── data/                   # Data models
-│   ├── gui/                    # GUI managers
-│   ├── integration/            # PlaceholderAPI, LuckPerms
+│   ├── event/                  # Public Bukkit events
+│   ├── gui/                    # Wallet GUI
+│   ├── integration/            # PlaceholderAPI, LuckPerms, Vault
 │   ├── listener/               # Event listeners
 │   ├── manager/                # Business logic managers
 │   ├── rank/                   # Rank system
 │   ├── storage/                # Storage backends
+│   ├── sync/                   # Redis multi-server sync
 │   ├── task/                   # Scheduled tasks
+│   ├── transaction/            # Transaction ledger
 │   ├── update/                 # Update checker
 │   └── util/                   # Utilities
 ├── src/main/resources/         # Plugin configs (plugin.yml, config.yml, etc.)

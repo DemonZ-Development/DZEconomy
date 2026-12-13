@@ -60,6 +60,19 @@ All balance-modifying operations are safe from any thread:
 - **Atomic transfers** — a two-phase commit keeps transfers consistent
 - **Concurrent collections** — data caches use `ConcurrentHashMap`
 - **Async storage** — database writes run off the tick loop
+- **Ledger batching** — `TransactionManager` queues entries and flushes them on a background thread
+- **Leaderboard cache** — refreshed asynchronously and read without blocking
+- **Bank operations** — synchronized in `BankManager`, independent of region threads
+
+### New Feature Scheduling
+
+| Feature | Scheduler |
+|---------|-----------|
+| Payout timer | `FoliaAdapter.runTaskTimer` (global region) |
+| Webhook delivery | Dedicated background thread |
+| Redis subscriber | Dedicated background thread; deltas hop to `FoliaAdapter.runTask` |
+| Leaderboard refresh | Async storage query, cache swapped atomically |
+| Wallet GUI | Opened on the player's current thread |
 
 ---
 
@@ -81,6 +94,13 @@ All balance-modifying operations are safe from any thread:
 | LuckPerms integration | Full support |
 | Rank multipliers | Full support |
 | Currency conversion | Full support |
+| Transaction ledger | Full support |
+| Banks | Full support |
+| Wallet GUI | Full support; inventories open on the receiving region thread |
+| Recurring payouts | Full support; runs on the global region scheduler |
+| Webhooks | Full support; delivery is fully async |
+| Redis sync | Full support; deltas apply on the owning thread |
+| Portable snapshots | Full support |
 | Payall | Full support |
 | Update checker | Full support |
 | Config reload | Full support |
@@ -140,7 +160,7 @@ Check whether the entity or location is still valid. A retired entity never runs
 
 **Performance regression**
 
-1. Confirm your Folia build is current (1.19.4+).
+1. Confirm your Folia build is current (1.20.4+).
 2. Check whether another plugin is the bottleneck, not DZEconomy.
 3. Raise `auto-save.interval` if the save tasks contend with gameplay regions.
 

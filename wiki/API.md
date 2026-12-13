@@ -2,7 +2,7 @@
 
 # Developer API
 
-Integrate other plugins with the DZEconomy API v2.1.3.
+Integrate other plugins with the DZEconomy API v2.3.0.
 
 ---
 
@@ -14,6 +14,8 @@ DZEconomy exposes a public API for other plugins:
 - Transfer and convert currencies
 - Get player rank information
 - Format currency values
+- Listen to cancellable balance changes and completed transactions
+- Read banks, leaderboards, and ledger history through the plugin managers
 
 Every method that modifies a balance is thread-safe and uses per-player locks.
 
@@ -37,7 +39,7 @@ Every method that modifies a balance is thread-safe and uses per-player locks.
     <dependency>
         <groupId>com.github.DemonZ-Development</groupId>
         <artifactId>DZEconomy</artifactId>
-        <version>2.1.3</version>
+        <version>2.3.0</version>
         <scope>provided</scope>
     </dependency>
 </dependencies>
@@ -53,7 +55,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'com.github.DemonZ-Development:DZEconomy:2.1.3'
+    compileOnly 'com.github.DemonZ-Development:DZEconomy:2.3.0'
 }
 ```
 
@@ -140,6 +142,142 @@ int getAPIVersion();
 
 - `formatCurrency` returns something like `$1,234.56`.
 - `formatCurrencyShort` returns compact forms like `1.2K` or `3.4M`.
+
+---
+
+## Events
+
+### BalanceChangeEvent
+
+Fired immediately before a balance mutation is applied. It is **cancellable**, so
+plugins can veto shop purchases, payroll, taxes, or any other change.
+
+```java
+package org.demonz.dev.dzeconomy.event;
+
+public class BalanceChangeEvent extends Event implements Cancellable {
+    UUID getPlayer();
+    CurrencyType getCurrency();
+    double getOldBalance();
+    double getNewBalance();
+    double getDelta();          // signed: positive = credit
+    TransactionType getReason();
+
+    String getCancelReason();
+    void setCancelReason(String reason);
+}
+```
+
+```java
+@EventHandler
+public void onBalanceChange(BalanceChangeEvent event) {
+    if (event.getReason() == TransactionType.PURCHASE
+            && event.getDelta() > 0) {
+        event.setCancelled(true);
+        event.setCancelReason("Purchases cannot credit balances");
+    }
+}
+```
+
+The event is fired while the per-player lock is held, so the old/new pair is
+consistent. Cancelling it makes the originating API call return `false`.
+
+### EconomyTransactionEvent
+
+Fired after a ledger entry is accepted. This is the event shops, Discord
+bridges, and analytics plugins should use.
+
+```java
+public class EconomyTransactionEvent extends Event {
+    TransactionRecord getRecord();
+}
+```
+
+`TransactionRecord` exposes `getId()`, `getTimestamp()`, `getPlayer()`,
+`getCounterparty()`, `getCurrency()`, `getType()`, `getAmount()`,
+`getBalanceAfter()`, and `getDetail()`.
+
+```java
+@EventHandler
+public void onTransaction(EconomyTransactionEvent event) {
+    TransactionRecord tx = event.getRecord();
+    getLogger().info(tx.getType() + " " + tx.getAmount()
+            + " " + tx.getCurrency().getId()
+            + " -> " + tx.getBalanceAfter());
+}
+```
+
+### TransactionType
+
+```java
+PLUGIN, API, TRANSFER, TAX,
+ADMIN_ADD, ADMIN_REMOVE, ADMIN_SET,
+CONVERT, MOB_REWARD, INTEREST, PAYOUT,
+OFFLINE_PAYMENT, BANK_DEPOSIT, BANK_WITHDRAW,
+STARTING_BALANCE, PURCHASE
+```
+
+`TransactionType#isAdministrative()` returns `true` for `ADMIN_ADD`,
+`ADMIN_REMOVE`, and `ADMIN_SET`.
+
+---
+
+## Manager APIs
+
+`DZEconomy` exposes its feature managers for plugins that need more than the
+basic API. These are stable, but they are not covered by the API version
+contract as strictly as `DZEconomyAPI`:
+
+| Getter | Use |
+|--------|-----|
+| `getTransactionManager()` | History, recent entries, tax totals, purge |
+| `getBankManager()` | Bank lookup and bank operations |
+| `getLeaderboardManager()` | Cached tops and positions |
+| `getPayoutManager()` | Payout status and manual rounds |
+| `getWebhookManager()` | Webhook status and test delivery |
+| `getMigrationManager()` | Snapshots and backups |
+| `getRedisSyncManager()` | Sync status |
+
+### Reading Ledger History
+
+```java
+DZEconomy plugin = (DZEconomy) Bukkit.getPluginManager().getPlugin("DZEconomy");
+
+plugin.getTransactionManager()
+    .getHistory(player.getUniqueId(), 10, 0)
+    .thenAccept(records -> records.forEach(r ->
+        getLogger().info(r.getType() + " " + r.getAmount())));
+```
+
+All ledger reads return `CompletableFuture` and never block the calling thread.
+
+### Reading Banks
+
+```java
+BankManager banks = plugin.getBankManager();
+if (banks != null && banks.isEnabled()) {
+    Bank bank = banks.getBank("vault");
+    if (bank != null) {
+        double balance = bank.getBalance();
+        boolean member = bank.isMember(player.getUniqueId());
+    }
+}
+```
+
+Banks are stored in `banks.yml` and are also exposed through Vault when enabled.
+
+### Leaderboards
+
+```java
+List<Map.Entry<UUID, Double>> top =
+    plugin.getLeaderboardManager().getCachedTop(CurrencyType.MONEY);
+int position = plugin.getLeaderboardManager()
+    .getCachedPosition(player.getUniqueId(), CurrencyType.MONEY);
+```
+
+The cache is refreshed in the background. If a value is missing the getter
+returns `-1` (or an empty list) and schedules a refresh; it never queries storage
+on the calling thread.
 
 ---
 
@@ -331,7 +469,7 @@ Balance methods are thread-safe. Bukkit calls like `player.sendMessage()` are no
 
 | API Version | Plugin Version | Notes |
 |-------------|----------------|-------|
-| 2 | 2.0.0 | Initial public API |
+| 2 | 2.0.0 – 2.3.0 | Initial public API; 2.3.0 adds events and manager access without bumping the API version |
 
 Check it at runtime if you rely on newer features:
 

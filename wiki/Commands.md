@@ -2,7 +2,7 @@
 
 # Commands Reference
 
-Command reference for DZEconomy v2.1.3. All commands support tab completion.
+Command reference for DZEconomy v2.3.0. All commands support tab completion.
 
 ---
 
@@ -212,6 +212,72 @@ View the balance leaderboard for this currency.
 
 ---
 
+### `/money history [player] [page]`
+
+View recent transactions for yourself, or for another player when you have the
+`others` permission.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.money.history` (self) / `dzeconomy.money.history.others` (others) |
+| **Default** | `true` / `op` |
+| **Aliases** | `log`, `transactions` |
+| **Player Only** | No (console must specify a player) |
+
+**Examples:**
+```
+/money history              → Your recent transactions
+/money history 2            → Page 2 of your history
+/money history Steve        → Steve's recent transactions
+/money history Steve 2      → Page 2 of Steve's history
+```
+
+History requires `transactions.enabled: true` in `config.yml`. Page size and the
+time format are configurable under `transactions`.
+
+---
+
+### `/money wallet`
+
+Open the wallet GUI. The same GUI is available through `/wallet`.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.wallet` or `dzeconomy.money.wallet` |
+| **Default** | `true` |
+| **Aliases** | `gui` |
+| **Player Only** | Yes |
+
+The GUI shows every enabled currency plus buttons for transaction history and
+your banks. Configure title, size, materials, and slots under `wallet` in
+`config.yml`.
+
+---
+
+## Bank Commands
+
+The `/bank` command (alias `/banks`) manages shared accounts. Banks are disabled
+by default; set `banks.enabled: true` in `config.yml`.
+
+| Command | Description | Permission |
+|---------|-------------|------------|
+| `/bank create <name>` | Create a bank | `dzeconomy.bank.create` |
+| `/bank delete <name>` | Delete a bank and return its balance | `dzeconomy.bank.delete` |
+| `/bank list` | List banks you own or belong to | `dzeconomy.bank` |
+| `/bank balance <name>` | Show a bank balance | `dzeconomy.bank` |
+| `/bank deposit <name> <amount>` | Move money from your wallet into a bank | `dzeconomy.bank.deposit` |
+| `/bank withdraw <name> <amount>` | Move money from a bank into your wallet | `dzeconomy.bank.withdraw` |
+| `/bank addmember <name> <player>` | Add a member (owner) | `dzeconomy.bank` |
+| `/bank removemember <name> <player>` | Remove a member (owner) | `dzeconomy.bank` |
+| `/bank info <name>` | Owner, member count, and balance | `dzeconomy.bank` |
+
+Admins with `dzeconomy.bank.admin` can manage any bank. Bank data lives in
+`banks.yml`; when Vault is installed the same accounts are exposed through
+Vault's bank API. Withdrawals are rejected if crediting your wallet would exceed
+the currency's `max-balance`.
+
+---
+
 ## Economy Admin Commands
 
 The `/economy` command (aliases: `/econ`, `/dzeconomy`, `/dze`) provides admin functionality.
@@ -231,7 +297,7 @@ View plugin information.
 **Example Output:**
 ```
 ─────────────────────────────────
-  DZEconomy v2.1.3
+  DZEconomy v2.3.0
   
   Currencies:
     ▸ money - Enabled ($)
@@ -260,10 +326,11 @@ View detailed version information.
 ─────────────────────────────────
   DZEconomy Version Info
 
-  ▸ Installed: v2.1.3
-  ▸ Server: Paper 1.21.4-...
-  ▸ Bukkit API: 1.20.4-R0.1-SNAPSHOT
-  ▸ Java: 21.0.2
+  ▸ Installed: v2.3.0
+  ▸ Minecraft: 26.3 (year-based)
+  ▸ Server: Paper 26.3 (26.3.build.214-stable)
+  ▸ Bukkit API: 26.3.build.214-stable
+  ▸ Java: 25.0.4
 ─────────────────────────────────
 ```
 
@@ -280,7 +347,8 @@ Reload all configuration files without restarting.
 | **Console** | Yes |
 
 **Behavior:**
-- Reloads `config.yml`, `messages.yml`, `ranks.yml`, and `mob-rewards.yml`
+- Reloads `config.yml`, `messages.yml`, `ranks.yml`, `mob-rewards.yml`, and the configured language overlay
+- Reloads the ledger, webhooks, payouts, Redis sync, and leaderboard cache
 - Does not disconnect storage or lose cached data
 - Refresh rank and combat tag configurations
 
@@ -393,6 +461,130 @@ View the global balance leaderboard across all currencies.
 /economy baltop 2              → Global baltop, page 2
 ```
 
+Uses the shared leaderboard cache (`leaderboard.cache-seconds`), so repeated
+requests and placeholders do not query storage every time.
+
+---
+
+### `/economy history <player> [page]`
+
+View another player's paginated transaction history.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.history` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+``` 
+/economy history Steve       → Steve's most recent transactions
+/economy history Steve 2     → Page 2
+```
+
+---
+
+### `/economy supply`
+
+Report the total supply of each enabled currency plus the total held in banks
+and the number of known accounts.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.supply` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+---
+
+### `/economy tax`
+
+Report tax collected per currency from the transaction ledger.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.tax` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+Requires `transactions.enabled: true`.
+
+---
+
+### `/economy audit`
+
+Show online staff and the most recent administrative ledger entries (admin
+add/remove/set, give, etc.).
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.audit` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+---
+
+### `/economy purge <days> confirm`
+
+Permanently delete ledger entries older than the given number of days. The
+confirmation word is required.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.purge` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+```
+/economy purge 90             → Preview; asks for confirmation
+/economy purge 90 confirm     → Delete entries older than 90 days
+```
+
+Automatic retention can be enabled with `transactions.retention-days`.
+
+---
+
+### `/economy payout [run|status]`
+
+Inspect or trigger recurring payouts. With no argument, `status` is shown.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.payout` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+```
+/economy payout               → Show payout settings
+/economy payout status        → Same as above
+/economy payout run           → Run one payout round now
+```
+
+Configure interval, amount, currency, permission, minimum playtime, and
+notifications under `payouts` in `config.yml`.
+
+---
+
+### `/economy restore [file|list]`
+
+Restore a portable JSON balances snapshot created by `/economy backup` (or the
+automatic backup task). A safety snapshot is always created before a restore.
+
+| | |
+|---|---|
+| **Permission** | `dzeconomy.admin.restore` |
+| **Default** | `op` |
+| **Console** | Yes |
+
+```
+/economy restore              → List recent snapshots
+/economy restore list         → List snapshot file names
+/economy restore economy_2026-10-23_12-00-00.json
+```
+
+Snapshots are stored in `plugins/DZEconomy/backups/` and contain balances only;
+they are independent of the storage backend. Balances restored from a snapshot
+use `ADMIN_SET` ledger entries, so the change is auditable.
+
 ---
 
 ### `/economy payall <currency> <amount>`
@@ -438,7 +630,8 @@ Create a manual backup of all economy data.
 
 **Behavior:**
 - Saves all cached player data to storage
-- Creates a timestamped backup in `plugins/DZEconomy/backups/`
+- Creates a timestamped zip backup in `plugins/DZEconomy/backups/`
+- Writes a portable JSON balances snapshot alongside the zip
 - Includes all player balances across all currencies
 
 ---
@@ -457,6 +650,8 @@ Create a manual backup of all economy data.
 | `/<currency> accept <player>` | Accept request | `dzeconomy.<currency>.accept` | `true` |
 | `/<currency> deny <player>` | Deny request | `dzeconomy.<currency>.deny` | `true` |
 | `/<currency> top [page]` | View leaderboard | `dzeconomy.<currency>.top` | `true` |
+| `/<currency> history [player] [page]` | View transaction history | `dzeconomy.<currency>.history` / `.history.others` | `true` / `op` |
+| `/<currency> wallet` | Open the wallet GUI | `dzeconomy.wallet` or `dzeconomy.<currency>.wallet` | `true` |
 | `/<currency> add <player> <amount>` | Add currency | `dzeconomy.<currency>.add` | `op` |
 | `/<currency> remove <player> <amount>` | Remove currency | `dzeconomy.<currency>.remove` | `op` |
 | `/<currency> set <player> <amount>` | Set balance | `dzeconomy.<currency>.set` | `op` |
@@ -468,14 +663,36 @@ Create a manual backup of all economy data.
 | `/economy info` | View plugin info | `dzeconomy.economy.info` | `true` |
 | `/economy credits` | View credits | None | `true` |
 | `/economy reload` | Reload config | `dzeconomy.admin.reload` | `op` |
-| `/economy version` | Version info | `dzeconomy.admin` | `op` |
+| `/economy version` | Version info | `dzeconomy.admin.version` | `op` |
 | `/economy status` | Plugin status | `dzeconomy.admin.status` | `op` |
 | `/economy convert <player> <from> <to> <amount>` | Convert currency | `dzeconomy.admin.convert` | `op` |
-| `/economy give <player> <amount> [currency]` | Add currency | `dzeconomy.admin` | `op` |
+| `/economy give <player> <amount> [currency]` | Add currency | `dzeconomy.admin.give` | `op` |
 | `/economy migrate <from> <to>` | Migrate storage | `dzeconomy.admin.migrate` | `op` |
 | `/economy baltop [currency] [page]` | Global leaderboard | `dzeconomy.admin.baltop` | `op` |
+| `/economy history <player> [page]` | Player transaction history | `dzeconomy.admin.history` | `op` |
+| `/economy supply` | Currency supply report | `dzeconomy.admin.supply` | `op` |
+| `/economy tax` | Collected tax report | `dzeconomy.admin.tax` | `op` |
+| `/economy audit` | Staff and admin audit | `dzeconomy.admin.audit` | `op` |
+| `/economy purge <days> confirm` | Delete old ledger rows | `dzeconomy.admin.purge` | `op` |
+| `/economy payout [run\|status]` | Recurring payouts | `dzeconomy.admin.payout` | `op` |
+| `/economy restore [file\|list]` | Restore balances snapshot | `dzeconomy.admin.restore` | `op` |
 | `/economy payall <currency> <amount>` | Pay all players | `dzeconomy.admin.payall` | `op` |
 | `/economy backup` | Create backup | `dzeconomy.admin.backup` | `op` |
+
+### Bank Commands (`/bank`)
+
+| Command | Description | Permission | Default |
+|---------|-------------|------------|---------|
+| `/bank create <name>` | Create a bank | `dzeconomy.bank.create` | `true` |
+| `/bank delete <name>` | Delete a bank | `dzeconomy.bank.delete` | `true` |
+| `/bank list` | List your banks | `dzeconomy.bank` | `true` |
+| `/bank balance <name>` | Bank balance | `dzeconomy.bank` | `true` |
+| `/bank deposit <name> <amount>` | Deposit | `dzeconomy.bank.deposit` | `true` |
+| `/bank withdraw <name> <amount>` | Withdraw | `dzeconomy.bank.withdraw` | `true` |
+| `/bank addmember <name> <player>` | Add member | `dzeconomy.bank` | `true` |
+| `/bank removemember <name> <player>` | Remove member | `dzeconomy.bank` | `true` |
+| `/bank info <name>` | Bank details | `dzeconomy.bank` | `true` |
+| `/wallet` | Open the wallet GUI | `dzeconomy.wallet` | `true` |
 
 ---
 

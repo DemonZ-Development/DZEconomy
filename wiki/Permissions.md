@@ -2,7 +2,7 @@
 
 # Permissions Reference
 
-Complete permission node reference for DZEconomy v2.1.3.
+Complete permission node reference for DZEconomy v2.3.0.
 
 ---
 
@@ -27,6 +27,9 @@ Complete permission node reference for DZEconomy v2.1.3.
 | `dzeconomy.money.accept` | Accept Money requests | `true` |
 | `dzeconomy.money.deny` | Deny Money requests | `true` |
 | `dzeconomy.money.top` | View the Money leaderboard | `true` |
+| `dzeconomy.money.history` | View your Money transaction history | `true` |
+| `dzeconomy.money.history.others` | View other players' Money history | `op` |
+| `dzeconomy.money.wallet` | Open the wallet GUI from `/money` | `true` |
 | `dzeconomy.money.add` | Add Money to a player's balance | `op` |
 | `dzeconomy.money.remove` | Remove Money from a player's balance | `op` |
 | `dzeconomy.money.set` | Set a player's Money balance | `op` |
@@ -44,6 +47,9 @@ Complete permission node reference for DZEconomy v2.1.3.
 | `dzeconomy.mobcoin.accept` | Accept MobCoin requests | `true` |
 | `dzeconomy.mobcoin.deny` | Deny MobCoin requests | `true` |
 | `dzeconomy.mobcoin.top` | View the MobCoin leaderboard | `true` |
+| `dzeconomy.mobcoin.history` | View your MobCoin transaction history | `true` |
+| `dzeconomy.mobcoin.history.others` | View other players' MobCoin history | `op` |
+| `dzeconomy.mobcoin.wallet` | Open the wallet GUI from `/mobcoin` | `true` |
 | `dzeconomy.mobcoin.add` | Add MobCoins to a player's balance | `op` |
 | `dzeconomy.mobcoin.remove` | Remove MobCoins from a player's balance | `op` |
 | `dzeconomy.mobcoin.set` | Set a player's MobCoin balance | `op` |
@@ -61,6 +67,9 @@ Complete permission node reference for DZEconomy v2.1.3.
 | `dzeconomy.gem.accept` | Accept Gem requests | `true` |
 | `dzeconomy.gem.deny` | Deny Gem requests | `true` |
 | `dzeconomy.gem.top` | View the Gem leaderboard | `true` |
+| `dzeconomy.gem.history` | View your Gem transaction history | `true` |
+| `dzeconomy.gem.history.others` | View other players' Gem history | `op` |
+| `dzeconomy.gem.wallet` | Open the wallet GUI from `/gem` | `true` |
 | `dzeconomy.gem.add` | Add Gems to a player's balance | `op` |
 | `dzeconomy.gem.remove` | Remove Gems from a player's balance | `op` |
 | `dzeconomy.gem.set` | Set a player's Gem balance | `op` |
@@ -72,12 +81,28 @@ Complete permission node reference for DZEconomy v2.1.3.
 | Node | Description | Default |
 |------|-------------|---------|
 | `dzeconomy.economy.info` | View plugin info (`/economy info`) | `true` |
+| `dzeconomy.wallet` | Open the wallet GUI | `true` |
+| `dzeconomy.bank` | Use bank commands | `true` |
+| `dzeconomy.bank.create` | Create bank accounts | `true` |
+| `dzeconomy.bank.delete` | Delete your own bank accounts | `true` |
+| `dzeconomy.bank.deposit` | Deposit into bank accounts | `true` |
+| `dzeconomy.bank.withdraw` | Withdraw from bank accounts | `true` |
+| `dzeconomy.bank.admin` | Manage any bank account | `op` |
 | `dzeconomy.admin` | Access all admin commands. Parent node | `op` |
 | `dzeconomy.admin.reload` | Reload plugin configuration | `op` |
+| `dzeconomy.admin.version` | View detailed version information | `op` |
 | `dzeconomy.admin.convert` | Convert currencies between players | `op` |
 | `dzeconomy.admin.migrate` | Migrate storage backends | `op` |
 | `dzeconomy.admin.status` | View plugin status | `op` |
 | `dzeconomy.admin.baltop` | View the global balance leaderboard | `op` |
+| `dzeconomy.admin.give` | Give any currency with `/economy give` | `op` |
+| `dzeconomy.admin.history` | View any player's transaction history | `op` |
+| `dzeconomy.admin.supply` | View the currency supply report | `op` |
+| `dzeconomy.admin.tax` | View the collected tax report | `op` |
+| `dzeconomy.admin.audit` | View the staff and admin audit | `op` |
+| `dzeconomy.admin.purge` | Purge old transaction entries | `op` |
+| `dzeconomy.admin.payout` | Run or inspect recurring payouts | `op` |
+| `dzeconomy.admin.restore` | Restore a portable balances snapshot | `op` |
 | `dzeconomy.admin.payall` | Pay all online players | `op` |
 | `dzeconomy.admin.update` | Receive update notifications | `op` |
 | `dzeconomy.admin.backup` | Create a data backup | `op` |
@@ -100,6 +125,7 @@ Granting `dzeconomy.admin` unlocks every admin sub-permission:
 | Child | Granted |
 |-------|---------|
 | `dzeconomy.admin.reload` | Yes |
+| `dzeconomy.admin.version` | Yes |
 | `dzeconomy.admin.convert` | Yes |
 | `dzeconomy.admin.migrate` | Yes |
 | `dzeconomy.admin.status` | Yes |
@@ -107,6 +133,13 @@ Granting `dzeconomy.admin` unlocks every admin sub-permission:
 | `dzeconomy.admin.payall` | Yes |
 | `dzeconomy.admin.update` | Yes |
 | `dzeconomy.admin.backup` | Yes |
+| `dzeconomy.admin.restore` | Yes |
+| `dzeconomy.admin.history` | Yes |
+| `dzeconomy.admin.supply` | Yes |
+| `dzeconomy.admin.tax` | Yes |
+| `dzeconomy.admin.audit` | Yes |
+| `dzeconomy.admin.purge` | Yes |
+| `dzeconomy.admin.payout` | Yes |
 
 ---
 
@@ -161,6 +194,9 @@ Bypassing combat tag restrictions is handled through the `bypass-combat-tag` per
 | `dzeconomy.money.accept` | Accept Money requests | `true` |
 | `dzeconomy.money.deny` | Deny Money requests | `true` |
 | `dzeconomy.money.top` | View Money leaderboard | `true` |
+| `dzeconomy.money.history` | View own Money history | `true` |
+| `dzeconomy.money.history.others` | View others' Money history | `op` |
+| `dzeconomy.money.wallet` | Open wallet from `/money` | `true` |
 | `dzeconomy.money.add` | Add Money (admin) | `op` |
 | `dzeconomy.money.remove` | Remove Money (admin) | `op` |
 | `dzeconomy.money.set` | Set Money balance (admin) | `op` |
@@ -171,6 +207,9 @@ Bypassing combat tag restrictions is handled through the `bypass-combat-tag` per
 | `dzeconomy.mobcoin.accept` | Accept MobCoin requests | `true` |
 | `dzeconomy.mobcoin.deny` | Deny MobCoin requests | `true` |
 | `dzeconomy.mobcoin.top` | View MobCoin leaderboard | `true` |
+| `dzeconomy.mobcoin.history` | View own MobCoin history | `true` |
+| `dzeconomy.mobcoin.history.others` | View others' MobCoin history | `op` |
+| `dzeconomy.mobcoin.wallet` | Open wallet from `/mobcoin` | `true` |
 | `dzeconomy.mobcoin.add` | Add MobCoins (admin) | `op` |
 | `dzeconomy.mobcoin.remove` | Remove MobCoins (admin) | `op` |
 | `dzeconomy.mobcoin.set` | Set MobCoin balance (admin) | `op` |
@@ -181,16 +220,35 @@ Bypassing combat tag restrictions is handled through the `bypass-combat-tag` per
 | `dzeconomy.gem.accept` | Accept Gem requests | `true` |
 | `dzeconomy.gem.deny` | Deny Gem requests | `true` |
 | `dzeconomy.gem.top` | View Gem leaderboard | `true` |
+| `dzeconomy.gem.history` | View own Gem history | `true` |
+| `dzeconomy.gem.history.others` | View others' Gem history | `op` |
+| `dzeconomy.gem.wallet` | Open wallet from `/gem` | `true` |
 | `dzeconomy.gem.add` | Add Gems (admin) | `op` |
 | `dzeconomy.gem.remove` | Remove Gems (admin) | `op` |
 | `dzeconomy.gem.set` | Set Gem balance (admin) | `op` |
 | `dzeconomy.economy.info` | View plugin info | `true` |
+| `dzeconomy.wallet` | Open the wallet GUI | `true` |
+| `dzeconomy.bank` | Use bank commands | `true` |
+| `dzeconomy.bank.create` | Create banks | `true` |
+| `dzeconomy.bank.delete` | Delete own banks | `true` |
+| `dzeconomy.bank.deposit` | Deposit into banks | `true` |
+| `dzeconomy.bank.withdraw` | Withdraw from banks | `true` |
+| `dzeconomy.bank.admin` | Manage any bank | `op` |
 | `dzeconomy.admin` | All admin permissions (parent) | `op` |
 | `dzeconomy.admin.reload` | Reload configuration | `op` |
+| `dzeconomy.admin.version` | Version information | `op` |
 | `dzeconomy.admin.convert` | Convert currencies | `op` |
 | `dzeconomy.admin.migrate` | Migrate storage | `op` |
 | `dzeconomy.admin.status` | View plugin status | `op` |
 | `dzeconomy.admin.baltop` | Global leaderboard | `op` |
+| `dzeconomy.admin.give` | Give any currency | `op` |
+| `dzeconomy.admin.history` | View any player's history | `op` |
+| `dzeconomy.admin.supply` | Currency supply report | `op` |
+| `dzeconomy.admin.tax` | Collected tax report | `op` |
+| `dzeconomy.admin.audit` | Staff and admin audit | `op` |
+| `dzeconomy.admin.purge` | Purge old transactions | `op` |
+| `dzeconomy.admin.payout` | Run or inspect payouts | `op` |
+| `dzeconomy.admin.restore` | Restore a balances snapshot | `op` |
 | `dzeconomy.admin.payall` | Pay all online players | `op` |
 | `dzeconomy.admin.update` | Update notifications | `op` |
 | `dzeconomy.admin.backup` | Create backup | `op` |

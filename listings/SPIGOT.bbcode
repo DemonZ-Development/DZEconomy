@@ -2,9 +2,9 @@
 [IMG]https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.png[/IMG]
 
 [SIZE=7][COLOR=#FFA500][B]DZEconomy[/B][/COLOR][/SIZE]
-[SIZE=4][COLOR=#888888]Multi-Currency Economy Plugin | v2.1.3[/COLOR][/SIZE]
+[SIZE=4][COLOR=#888888]Multi-Currency Economy Plugin | v2.3.0[/COLOR][/SIZE]
 
-[SIZE=3][COLOR=#55FF55]Three currencies, rank multipliers, combat tagging, mob rewards, and full Folia support. Runs on Minecraft 1.9 through 1.26.x.[/COLOR][/SIZE]
+[SIZE=3][COLOR=#55FF55]Three currencies, rank multipliers, combat tagging, mob rewards, an audit ledger, shared banks, and full Folia support. Runs on Minecraft 1.20.4 through 26.3.[/COLOR][/SIZE]
 
 [COLOR=#444444]──────────────────────────────────────────────────────────────────────[/COLOR]
 
@@ -75,6 +75,7 @@
 [*]Per-currency baltop with pagination
 [*]Global baltop across all currencies
 [*]Special formatting for top players
+[*]Shared cache so commands and placeholders do not re-query storage
 [/LIST]
 [/SPOILER]
 
@@ -88,14 +89,59 @@
 [/LIST]
 [/SPOILER]
 
+[SPOILER="Transaction Ledger & History"]
+[LIST]
+[*]Every balance change is recorded in a batched audit ledger
+[*]Signed deltas with balance-after, counterparty, type, and detail
+[*]Paginated [CODE]/money history[/CODE] and [CODE]/economy history[/CODE]
+[*]Supply, tax, and staff audit reports
+[*]Automatic retention plus manual [CODE]/economy purge <days> confirm[/CODE]
+[*]SQLite and MySQL use [CODE]dze_transactions[/CODE]; FlatFile uses [CODE]transactions.yml[/CODE]
+[/LIST]
+[/SPOILER]
+
+[SPOILER="Banks & Wallet"]
+[LIST]
+[*]Shared bank accounts with owner and member lists
+[*]Deposit, withdraw, balance, and info commands
+[*]Vault bank API support when Vault is installed
+[*]Configurable wallet GUI showing every enabled currency
+[*]History and bank buttons in the GUI
+[*]Banks stored in [CODE]banks.yml[/CODE] for every backend
+[/LIST]
+[/SPOILER]
+
+[SPOILER="Automation"]
+[LIST]
+[*]Recurring payouts with interval, amount, permission, playtime, and notify options
+[*]Manual [CODE]/economy payout run[/CODE]
+[*]Discord-compatible webhooks with type and amount filters
+[*]Webhook delivery runs async and never blocks a balance change
+[*]Optional Redis multi-server sync with a built-in client
+[*]Signed deltas sync; echoes are suppressed and the subscriber reconnects automatically
+[/LIST]
+[/SPOILER]
+
+[SPOILER="Snapshots & Recovery"]
+[LIST]
+[*][CODE]/economy backup[/CODE] writes a full zip and a portable JSON balance snapshot
+[*][CODE]/economy restore[/CODE] restores balances live, with a safety snapshot first
+[*]Snapshots are backend-independent and use versioned JSON
+[*]Restored balances create auditable [CODE]ADMIN_SET[/CODE] ledger entries
+[*]MiniMessage support plus a bundled [CODE]messages_es.yml[/CODE] language overlay example
+[/LIST]
+[/SPOILER]
+
 [SPOILER="Storage and Performance"]
 [LIST]
 [*][B]SQLite[/B] — Default, zero-config, file-based
 [*][B]MySQL[/B] — Connection pooling, remote database support
+[*][B]FlatFile[/B] — YAML backend available for migration
 [*]Live migration between backends: [CODE]/economy migrate sqlite mysql[/CODE]
 [*]Configurable auto-save intervals
 [*]Manual backup creation: [CODE]/economy backup[/CODE]
 [*]Fast async database operations with in-memory caching
+[*]Batched ledger writes and cached leaderboards keep balance operations fast
 [/LIST]
 [/SPOILER]
 
@@ -104,22 +150,28 @@
 [*]Drops into the plugins folder like any other plugin
 [*]Detects Folia automatically at startup
 [*]Economy actions stay fast and reliable on Folia's multithreaded model
-[*]Works on Folia 1.19.4+
+[*]Works on Folia 1.20.4+
 [*]No configuration changes needed
 [/LIST]
 [/SPOILER]
 
 [SPOILER="PlaceholderAPI"]
 [LIST]
-[*]15+ placeholders with 5-second caching
+[*]25+ placeholders with 5-second caching
 [*][CODE]%dz_money%[/CODE] — Money balance
 [*][CODE]%dz_money_short%[/CODE] — Money balance in short form (1.5K)
 [*][CODE]%dz_mobcoin%[/CODE] — MobCoin balance
 [*][CODE]%dz_gem%[/CODE] — Gem balance
+[*][CODE]%dz_networth%[/CODE] — Combined net worth
+[*][CODE]%dz_bank_balance%[/CODE] — Total bank balance
+[*][CODE]%dz_bank_count%[/CODE] — Number of banks you belong to
+[*][CODE]%dz_transactions%[/CODE] — Transaction count
 [*][CODE]%dz_rank%[/CODE] — Rank display name
 [*][CODE]%dz_rank_name%[/CODE] — Rank internal name
 [*][CODE]%dz_combat_tagged%[/CODE] — Combat tag status
 [*][CODE]%dz_combat_time%[/CODE] — Remaining combat tag seconds
+[*][CODE]%dz_top_<currency>_<n>[/CODE] — Leaderboard value, plus [CODE]_name[/CODE] and [CODE]_short[/CODE]
+[*][CODE]%dz_<currency>_position%[/CODE] — Your leaderboard position
 [*]Dynamic currency placeholders: [CODE]%dz_<currency>%[/CODE] and [CODE]%dz_<currency>_short%[/CODE]
 [/LIST]
 [/SPOILER]
@@ -177,6 +229,18 @@
 [TD]/<currency> top [page][/TD]
 [TD]View leaderboard[/TD]
 [TD]dzeconomy.<currency>.top[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/<currency> history [player] [page][/TD]
+[TD]View transaction history[/TD]
+[TD]dzeconomy.<currency>.history[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/<currency> wallet[/TD]
+[TD]Open the wallet GUI[/TD]
+[TD]dzeconomy.wallet[/TD]
 [TD]true[/TD]
 [/TR]
 [TR]
@@ -263,6 +327,48 @@
 [TD]op[/TD]
 [/TR]
 [TR]
+[TD]/economy history <player> [page][/TD]
+[TD]View player transaction history[/TD]
+[TD]dzeconomy.admin.history[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]/economy supply[/TD]
+[TD]Currency supply report[/TD]
+[TD]dzeconomy.admin.supply[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]/economy tax[/TD]
+[TD]Collected tax report[/TD]
+[TD]dzeconomy.admin.tax[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]/economy audit[/TD]
+[TD]Staff and admin audit[/TD]
+[TD]dzeconomy.admin.audit[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]/economy purge <days> confirm[/TD]
+[TD]Delete old ledger entries[/TD]
+[TD]dzeconomy.admin.purge[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]/economy payout [run|status][/TD]
+[TD]Recurring payouts[/TD]
+[TD]dzeconomy.admin.payout[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]/economy restore [file|list][/TD]
+[TD]Restore a balances snapshot[/TD]
+[TD]dzeconomy.admin.restore[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
 [TD]/economy payall <currency> <amount>[/TD]
 [TD]Pay all online players[/TD]
 [TD]dzeconomy.admin.payall[/TD]
@@ -273,6 +379,77 @@
 [TD]Create data backup[/TD]
 [TD]dzeconomy.admin.backup[/TD]
 [TD]op[/TD]
+[/TR]
+[/TABLE]
+
+[SIZE=3][B]Bank Commands[/B] ([COLOR=#55FF55]/bank[/COLOR], alias [COLOR=#55FF55]/banks[/COLOR])[/SIZE]
+
+[TABLE]
+[TR]
+[TH]Command[/TH]
+[TH]Description[/TH]
+[TH]Permission[/TH]
+[TH]Default[/TH]
+[/TR]
+[TR]
+[TD]/bank create <name>[/TD]
+[TD]Create a shared bank[/TD]
+[TD]dzeconomy.bank.create[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank delete <name>[/TD]
+[TD]Delete a bank[/TD]
+[TD]dzeconomy.bank.delete[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank list[/TD]
+[TD]List your banks[/TD]
+[TD]dzeconomy.bank[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank balance <name>[/TD]
+[TD]Show a bank balance[/TD]
+[TD]dzeconomy.bank[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank deposit <name> <amount>[/TD]
+[TD]Deposit into a bank[/TD]
+[TD]dzeconomy.bank.deposit[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank withdraw <name> <amount>[/TD]
+[TD]Withdraw from a bank[/TD]
+[TD]dzeconomy.bank.withdraw[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank addmember <name> <player>[/TD]
+[TD]Add a bank member[/TD]
+[TD]dzeconomy.bank[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank removemember <name> <player>[/TD]
+[TD]Remove a bank member[/TD]
+[TD]dzeconomy.bank[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/bank info <name>[/TD]
+[TD]Bank details[/TD]
+[TD]dzeconomy.bank[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]/wallet[/TD]
+[TD]Open the wallet GUI[/TD]
+[TD]dzeconomy.wallet[/TD]
+[TD]true[/TD]
 [/TR]
 [/TABLE]
 
@@ -321,6 +498,16 @@
 [TD]dzeconomy.money.top[/TD]
 [TD]View Money leaderboard[/TD]
 [TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.money.history[/TD]
+[TD]View own Money history[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.money.history.others[/TD]
+[TD]View others' Money history[/TD]
+[TD]op[/TD]
 [/TR]
 [TR]
 [TD]dzeconomy.money.add[/TD]
@@ -373,6 +560,16 @@
 [TD]true[/TD]
 [/TR]
 [TR]
+[TD]dzeconomy.mobcoin.history[/TD]
+[TD]View own MobCoin history[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.mobcoin.history.others[/TD]
+[TD]View others' MobCoin history[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
 [TD]dzeconomy.mobcoin.add[/TD]
 [TD]Add MobCoins (admin)[/TD]
 [TD]op[/TD]
@@ -423,6 +620,16 @@
 [TD]true[/TD]
 [/TR]
 [TR]
+[TD]dzeconomy.gem.history[/TD]
+[TD]View own Gem history[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.gem.history.others[/TD]
+[TD]View others' Gem history[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
 [TD]dzeconomy.gem.add[/TD]
 [TD]Add Gems (admin)[/TD]
 [TD]op[/TD]
@@ -441,6 +648,41 @@
 [TD]dzeconomy.economy.info[/TD]
 [TD]View plugin info[/TD]
 [TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.wallet[/TD]
+[TD]Open the wallet GUI[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.bank[/TD]
+[TD]Use bank commands[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.bank.create[/TD]
+[TD]Create bank accounts[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.bank.delete[/TD]
+[TD]Delete your own banks[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.bank.deposit[/TD]
+[TD]Deposit into banks[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.bank.withdraw[/TD]
+[TD]Withdraw from banks[/TD]
+[TD]true[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.bank.admin[/TD]
+[TD]Manage any bank[/TD]
+[TD]op[/TD]
 [/TR]
 [TR]
 [TD]dzeconomy.admin[/TD]
@@ -485,6 +727,41 @@
 [TR]
 [TD]dzeconomy.admin.backup[/TD]
 [TD]Create backup[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.restore[/TD]
+[TD]Restore a balances snapshot[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.history[/TD]
+[TD]View any player's history[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.supply[/TD]
+[TD]Currency supply report[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.tax[/TD]
+[TD]Collected tax report[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.audit[/TD]
+[TD]Staff and admin audit[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.purge[/TD]
+[TD]Purge old transactions[/TD]
+[TD]op[/TD]
+[/TR]
+[TR]
+[TD]dzeconomy.admin.payout[/TD]
+[TD]Run or inspect payouts[/TD]
 [TD]op[/TD]
 [/TR]
 [TR]
@@ -602,14 +879,14 @@ combat-tag:
 [SIZE=5][B][COLOR=#FFA500]Installation[/COLOR][/B][/SIZE]
 
 [LIST=1]
-[*]Download the latest [B]DZEconomy-2.1.3.jar[/B]
+[*]Download the latest [B]DZEconomy-2.3.0.jar[/B]
 [*]Place it in your server's [B]plugins/[/B] folder
 [*]Restart your server
 [*]Configure [B]config.yml[/B], [B]ranks.yml[/B], and [B]mob-rewards.yml[/B]
 [*]Run [B]/economy reload[/B] to apply changes
 [/LIST]
 
-[SIZE=3][B]Requirements:[/B] Java 8+ | Minecraft 1.9+ | Bukkit/Spigot/Paper/Folia/Purpur[/SIZE]
+[SIZE=3][B]Requirements:[/B] Java 17+ (25 for Minecraft 26.1+) | Minecraft 1.20.4 – 26.3 | Bukkit/Spigot/Paper/Folia/Purpur[/SIZE]
 
 [COLOR=#444444]──────────────────────────────────────────────────────────────────────[/COLOR]
 
@@ -624,5 +901,5 @@ combat-tag:
 
 [COLOR=#444444]──────────────────────────────────────────────────────────────────────[/COLOR]
 
-[SIZE=2][COLOR=#888888]DZEconomy v2.1.3 | Licensed under GNU GPLv3 | Made by DemonZ Development[/COLOR][/SIZE]
+[SIZE=2][COLOR=#888888]DZEconomy v2.3.0 | Licensed under GNU GPLv3 | Made by DemonZ Development[/COLOR][/SIZE]
 [/CENTER]

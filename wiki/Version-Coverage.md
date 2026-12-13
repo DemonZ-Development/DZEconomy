@@ -2,7 +2,7 @@
 
 # Version Coverage
 
-Supported Minecraft versions and server software for DZEconomy v2.1.3.
+Supported Minecraft versions and server software for DZEconomy v2.3.0.
 
 ---
 
@@ -10,13 +10,15 @@ Supported Minecraft versions and server software for DZEconomy v2.1.3.
 
 | Server Software | Supported Versions | API Version | Status |
 |----------------|-------------------|-------------|--------|
-| **Bukkit** | 1.9 – 1.26.x | `1.13` | Supported |
-| **Spigot** | 1.9 – 1.26.x | `1.13` | Supported |
-| **Paper** | 1.9 – 1.26.x | `1.13` | Recommended |
-| **Folia** | 1.19.4 – 1.26.x | `1.13` | Supported |
-| **Purpur** | 1.9 – 1.26.x | `1.13` | Supported |
+| **Bukkit** | 1.20.4 – 26.3 | `1.20` | Supported |
+| **Spigot** | 1.20.4 – 26.3 | `1.20` | Supported |
+| **Paper** | 1.20.4 – 26.3 | `1.20` | Recommended |
+| **Folia** | 1.20.4 – 26.3 | `1.20` | Supported |
+| **Purpur** | 1.20.4 – 26.3 | `1.20` | Supported |
 
 Paper gives the best performance and compatibility, but every listed platform works.
+DZEconomy 2.3.0 is built against the Paper 26.3 API, so it is ready for the
+year-based 26.x releases as well as older 1.20.4+ servers.
 
 ---
 
@@ -24,12 +26,14 @@ Paper gives the best performance and compatibility, but every listed platform wo
 
 | Java Version | Status | Notes |
 |--------------|--------|-------|
-| **Java 8** | Supported | Minimum. The jar compiles to Java 8 bytecode |
-| **Java 11** | Supported | |
-| **Java 17** | Supported | |
-| **Java 21** | Recommended | Best performance |
+| **Java 17** | Supported | Minimum runtime. The jar is Java 17 bytecode (major version 61) |
+| **Java 21** | Recommended | Required by Minecraft 1.20.5 – 1.21.x |
+| **Java 25** | Required for 26.1+ | Paper 26.1 and newer require Java 25 |
 
-The jar targets Java 8 bytecode (major version 52), so it loads on any server running Java 8 or newer. At runtime the server adapter picks the right driver loading strategy: legacy Java uses explicit `Class.forName()`, Java 17+ relies on SPI with fallback.
+The jar targets Java 17 bytecode (major version 61). Compiling the project itself
+requires JDK 25 because the Paper 26.3 API is a Java 25 artifact, but the published
+jar does not require Java 25 on servers that do not need it. On a 1.20.4 server
+running Java 17, DZEconomy 2.3.0 loads and runs normally.
 
 ### Check Your Java Version
 
@@ -41,13 +45,18 @@ java -version
 
 ## Feature Adapters
 
-DZEconomy handles version differences through a FeatureAdapter layer, selected at startup from `Bukkit.getBukkitVersion()`.
+DZEconomy handles version differences through a FeatureAdapter layer, selected at
+startup from the server version string. Since 2.2.0, version detection understands
+both the legacy `1.x` scheme and the new year-based `26.x` scheme.
 
-| Feature | Legacy (1.9–1.15) | Modern (1.16+) |
-|---------|-------------------|----------------|
-| `getOnlinePlayers()` | Reflection. Handles `Player[]` (1.9–1.11) and `Collection` (1.12+) | Direct `Collection` call |
-| `isBungeeCord()` | Reflection on `org.spigotmc.SpigotConfig#bungee` | Same. Reflection-safe |
+| Feature | Legacy behavior | Modern behavior |
+|---------|-----------------|-----------------|
+| `getOnlinePlayers()` | Reflection, for very old servers | Direct `Collection` call |
+| `isBungeeCord()` | Reflection on `org.spigotmc.SpigotConfig#bungee` | Same, reflection-safe |
 | Hex colors `&#RRGGBB` | Nearest legacy color fallback | Full `§x§R§R§G§G§B§B` support |
+
+The legacy code paths are retained for safety, but the supported floor is
+Minecraft 1.20.4. All supported versions use the modern adapter.
 
 ---
 
@@ -57,49 +66,51 @@ DZEconomy handles version differences through a FeatureAdapter layer, selected a
 
 | Version Range | Support Level | Notes |
 |---------------|--------------|-------|
-| 1.9.x – 1.15.x | Full | Legacy feature adapter, Java 8 bytecode |
-| 1.16.x | Full | Hex color support begins |
-| 1.17.x – 1.19.x | Full | |
-| 1.20.x | Full | |
-| 1.21.x – 1.26.x | Full | Latest supported |
+| 1.20.4 – 1.20.6 | Supported | Java 17 (1.20.4) or Java 21 (1.20.5+) |
+| 1.21.x | Supported | Java 21 |
+| 26.x (26.1 – 26.3) | Supported | Java 25 |
 
 ### Spigot
 
-Same coverage as Bukkit, from 1.9.x through 1.26.x.
+Same coverage as Bukkit, from 1.20.4 through 26.3. Paper or Purpur is recommended
+for performance and async support.
 
 ### Paper
 
-Same coverage as Bukkit, from 1.9.x through 1.26.x. Best performance of any platform.
+Same coverage as Bukkit, from 1.20.4 through 26.3. Best performance of any
+platform and the primary test target.
 
 ### Folia
 
 | Version Range | Support Level | Notes |
 |---------------|--------------|-------|
-| Below 1.19.4 | Not supported | Folia's scheduler API does not exist there |
-| 1.19.4 – 1.26.x | Full | Folia adapter handles region-based scheduling |
+| Below 1.20.4 | Not supported | Below the plugin's API baseline |
+| 1.20.4 – 26.3 | Supported | Folia adapter handles region-based scheduling |
 
-Folia support starts at 1.19.4 because that is where Folia introduced its region-based scheduling API. The FoliaAdapter depends on it.
+Folia support uses region-based schedulers and is detected automatically at
+startup. See [Folia Support](Folia-Support.md).
 
 ### Purpur
 
-Same coverage as Bukkit, from 1.9.x through 1.26.x.
+Same coverage as Bukkit, from 1.20.4 through 26.3.
 
 ---
 
 ## API Version Requirements
 
-DZEconomy declares `api-version: '1.13'` in `plugin.yml`:
+DZEconomy declares `api-version: '1.20'` in `plugin.yml`:
 
-- Loads on Minecraft 1.13+ servers
-- Pre-1.13 servers (1.9–1.12) ignore `api-version` and load anyway
+- Loads on Minecraft 1.20 and newer servers, including 26.x
 - Newer server versions keep backward compatibility with this API version
+- `api-version` is intentionally not set to `26.3`; doing so would prevent the
+  same jar from loading on 1.20.4 – 1.21.x servers
 
 | Feature | Details |
 |---------|---------|
 | Legacy color codes | Supported |
 | Hex color codes | Supported (1.16+ via FeatureAdapter) |
-| Action bar messages | Supported (1.9+ via Spigot API) |
-| Persistent data container | Optional. Guarded, 1.14+ only |
+| Action bar messages | Supported |
+| Persistent data container | Supported (1.14+) |
 
 ---
 
@@ -107,6 +118,11 @@ DZEconomy declares `api-version: '1.13'` in `plugin.yml`:
 
 | Software | Version | Java | Storage | Status |
 |----------|---------|------|---------|--------|
+| Paper API (compile) | 26.3 build 214 | 25 | — | Pass |
+| Paper (runtime) | 26.3 build 214 | 25 | SQLite | Pass (2.3.0 smoke) |
+| Paper (runtime) | 1.20.4 build 499 | 21 | SQLite | Pass (2.3.0 smoke) |
+| Paper console commands | 26.3 build 214 | 25 | SQLite | Pass (ledger, reports, restore, purge, payouts) |
+| MockBukkit | 1.20 | 21 | SQLite | Pass |
 | Paper | 1.20.4 | 21 | SQLite | Pass |
 | Paper | 1.20.4 | 21 | MySQL | Pass |
 | Paper | 1.21.4 | 21 | SQLite | Pass |
@@ -117,7 +133,8 @@ DZEconomy declares `api-version: '1.13'` in `plugin.yml`:
 | Purpur | 1.20.4 | 21 | SQLite | Pass |
 | Purpur | 1.21.1 | 21 | SQLite | Pass (E2E) |
 
-The Java 8 bytecode target is verified in CI. Legacy servers (1.9–1.15) run through the FeatureAdapter layer.
+The Java 17 bytecode target is verified during the build. CI compiles against the
+Paper 26.3 API and runs the automated test suite on a Java 21 launcher.
 
 ---
 
@@ -125,10 +142,10 @@ The Java 8 bytecode target is verified in CI. Legacy servers (1.9–1.15) run th
 
 | Category | Support Level |
 |----------|--------------|
-| **Latest release** (1.21.x – 1.26.x) | Full support. All features, bug fixes, testing |
-| **Previous release** (1.20.x) | Full support. All features and critical bug fixes |
-| **Legacy releases** (1.9 – 1.19) | Full support. FeatureAdapter handles version differences |
-| **Future releases** | Supported as soon as Paper/Spigot publishes the API |
+| **Latest release** (26.x) | Full support. All features, bug fixes, testing |
+| **Previous release** (1.21.x) | Full support. All features and critical bug fixes |
+| **Baseline** (1.20.4 – 1.20.6) | Maintenance support |
+| **Older releases** (1.9 – 1.19) | Not supported. Use DZEconomy 2.0.x or older if needed |
 
 DZEconomy may drop support for a Minecraft version when:
 
@@ -142,16 +159,19 @@ Minimum version bumps are announced in advance.
 
 ## Bundled Dependencies
 
-| Dependency | Minimum Version | Tested Version | Where |
-|------------|----------------|----------------|-------|
-| PlaceholderAPI | 2.11.0 | 2.11.6 | Optional. Not bundled |
-| LuckPerms | 5.0 | 5.4 | Optional. Not bundled |
-| HikariCP | 4.0 | 4.0.3 | Shaded into the jar |
-| SQLite JDBC | 3.40 | 3.45.0 | Shaded into the jar |
-| Gson | 2.10 | 2.10.1 | Shaded into the jar |
-| Caffeine | 2.9 | 2.9.3 | Shaded into the jar |
+| Dependency | Version | Where |
+|------------|---------|-------|
+| PlaceholderAPI | 2.11.6 | Optional. Not bundled |
+| LuckPerms | 5.4 | Optional. Not bundled |
+| VaultAPI | 1.7.1 | Optional. Not bundled |
+| HikariCP | 5.1.0 | Shaded into the jar |
+| SQLite JDBC | 3.45.3.0 | Shaded into the jar |
+| Gson | 2.10.1 | Shaded into the jar |
+| Caffeine | 3.1.8 | Shaded into the jar |
+| bStats | 3.2.1 | Shaded into the jar |
 
-HikariCP, SQLite JDBC, Gson, and Caffeine ship inside the jar. No extra downloads.
+HikariCP, SQLite JDBC, Gson, Caffeine, and bStats ship inside the jar. No extra
+downloads.
 
 ---
 
@@ -159,11 +179,14 @@ HikariCP, SQLite JDBC, Gson, and Caffeine ship inside the jar. No extra download
 
 **Will DZEconomy work on Minecraft 1.27+?**
 
-Yes, as long as the Bukkit API keeps backward compatibility. The `api-version: 1.13` declaration is accepted by every newer server.
+Yes, as long as the Bukkit API keeps backward compatibility. The
+`api-version: 1.20` declaration is accepted by every newer server, and the version
+parser understands year-based version numbers.
 
-**Can I use DZEconomy on a 1.9 server?**
+**Can I use DZEconomy on a 1.19 or 1.9 server?**
 
-Yes. Java 8 bytecode plus the FeatureAdapter layer. Legacy servers use the legacy adapter for `getOnlinePlayers()` and color codes.
+No. DZEconomy 2.3.0 targets Minecraft 1.20.4 and newer. Older 2.0.x releases may
+still load on older servers, but they are no longer maintained.
 
 **Does DZEconomy work with Fabric or Forge?**
 
@@ -171,7 +194,8 @@ No. DZEconomy is a Bukkit plugin and needs Bukkit-compatible server software.
 
 **What about CatServer, Mohist, or ArcLight?**
 
-Those hybrid servers might run it, but they are not officially supported. Use at your own risk.
+Those hybrid servers might run it, but they are not officially supported. Use at
+your own risk.
 
 ---
 

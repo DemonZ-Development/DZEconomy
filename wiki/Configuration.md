@@ -2,7 +2,7 @@
 
 # Configuration Reference
 
-Configuration reference for DZEconomy v2.1.3. All config files live in `plugins/DZEconomy/`.
+Configuration reference for DZEconomy v2.3.0. All config files live in `plugins/DZEconomy/`.
 
 ---
 
@@ -12,8 +12,11 @@ Configuration reference for DZEconomy v2.1.3. All config files live in `plugins/
 |------|---------|
 | `config.yml` | Main plugin configuration |
 | `messages.yml` | All translatable messages |
+| `messages_<code>.yml` | Optional language overlay (for example `messages_es.yml`) |
 | `ranks.yml` | Rank definitions and multipliers |
 | `mob-rewards.yml` | Mob kill reward configuration |
+| `banks.yml` | Bank accounts (created when banks are used) |
+| `transactions.yml` | Transaction ledger for the FlatFile backend |
 
 Do not change `config-version` by hand. The plugin uses it to run config migrations.
 
@@ -83,6 +86,7 @@ Where `<cur>` is `money`, `mobcoin`, or `gem`.
 | `transfer.max-transaction` | Double | `-1` | Maximum amount per transaction. `-1` = no limit. |
 | `transfer.block-during-combat` | Boolean | `true` | Block transfers while combat-tagged |
 | `transfer.allow-self-transfer` | Boolean | `false` | Allow sending currency to yourself |
+| `transfer.offline-payments.enabled` | Boolean | `false` | Allow `/money send` to offline players |
 
 #### Daily Limits
 
@@ -187,6 +191,137 @@ Per-mob rewards live in `mob-rewards.yml`.
 
 ---
 
+### Transaction Ledger
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `transactions.enabled` | Boolean | `true` | Record balance changes in the audit ledger |
+| `transactions.flush-interval-seconds` | Integer | `5` | How often queued entries are written |
+| `transactions.batch-size` | Integer | `100` | Queue size that triggers an early flush |
+| `transactions.max-flatfile-entries` | Integer | `10000` | Maximum entries retained by the FlatFile backend |
+| `transactions.history-page-size` | Integer | `8` | Entries per `/money history` page |
+| `transactions.history-time-format` | String | `MM-dd HH:mm` | Timestamp format in history output |
+| `transactions.retention-days` | Integer | `0` | Automatically purge entries older than this (`0` = keep) |
+
+SQLite and MySQL store ledger rows in `dze_transactions`; FlatFile uses
+`transactions.yml`. Ledger writes are batched and asynchronous.
+
+---
+
+### Banks
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `banks.enabled` | Boolean | `false` | Enable `/bank` and Vault bank support |
+| `banks.currency` | String | `money` | Currency used by bank deposits and withdrawals |
+| `banks.max-per-player` | Integer | `3` | Maximum banks a player can own (`0` = unlimited) |
+| `banks.allow-non-member-deposits` | Boolean | `true` | Allow deposits into banks you do not belong to |
+
+Bank data is stored in `banks.yml` for every backend. Withdrawals and deletion
+respect the currency's `max-balance`.
+
+---
+
+### Webhooks
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `webhooks.enabled` | Boolean | `false` | Enable transaction webhooks |
+| `webhooks.url` | String | placeholder | Discord-compatible webhook URL |
+| `webhooks.username` | String | `DZEconomy` | Webhook display name |
+| `webhooks.avatar-url` | String | empty | Webhook avatar URL |
+| `webhooks.server-name` | String | `Minecraft server` | Name shown in the embed footer |
+| `webhooks.min-amount` | Double | `0` | Minimum absolute amount to report |
+| `webhooks.types` | List | `[]` | Transaction types to report; empty = all |
+| `webhooks.show-uuid` | Boolean | `false` | Show UUIDs instead of cached names |
+
+Delivery runs on a dedicated background thread and never blocks a balance
+change. Discord rate limits are respected with a one-second gap between messages.
+
+---
+
+### Recurring Payouts
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `payouts.enabled` | Boolean | `false` | Enable automatic payouts |
+| `payouts.interval-minutes` | Integer | `60` | Minutes between payout rounds |
+| `payouts.currency` | String | `money` | Currency paid out |
+| `payouts.amount` | Double | `100` | Amount per eligible player |
+| `payouts.permission` | String | empty | Optional permission required to receive |
+| `payouts.min-playtime-minutes` | Integer | `0` | Minimum session playtime required |
+| `payouts.notify` | Boolean | `true` | Message players when paid |
+| `payouts.allow-manual-when-disabled` | Boolean | `true` | Allow `/economy payout run` while disabled |
+
+Payouts create `PAYOUT` ledger entries. Use `/economy payout status` to inspect
+the active settings.
+
+---
+
+### Wallet GUI
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `wallet.enabled` | Boolean | `true` | Enable `/wallet` and `/<currency> wallet` |
+| `wallet.title` | String | `&8Wallet` | Inventory title |
+| `wallet.rows` | Integer | `3` | Inventory rows (3–6) |
+| `wallet.filler-material` | String | `BLACK_STAINED_GLASS_PANE` | Border/filler material |
+| `wallet.history-slot` | Integer | `22` | Slot for the history button |
+| `wallet.bank-slot` | Integer | `23` | Slot for the bank button |
+| `wallet.close-slot` | Integer | `26` | Slot for the close button |
+| `wallet.items.<currency>.material` | String | varies | Currency tile material |
+| `wallet.items.<currency>.name` | String | varies | Currency tile name |
+| `wallet.items.<currency>.lore` | List | varies | Currency tile lore |
+
+The GUI is identified by a custom inventory holder, not by its title, so renamed
+or translated inventories remain safe.
+
+---
+
+### Leaderboards
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `leaderboard.cache-seconds` | Integer | `60` | How long cached leaderboard data stays valid |
+| `leaderboard.cache-size` | Integer | `100` | Entries kept in the shared cache |
+
+The cache powers `/money top`, `/economy baltop`, and the top/position
+placeholders.
+
+---
+
+### Multi-Server Sync
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `sync.enabled` | Boolean | `false` | Enable cross-server balance sync |
+| `sync.type` | String | `redis` | Sync transport |
+| `sync.server-id` | String | `server-1` | Unique ID for this server |
+| `sync.redis.host` | String | `127.0.0.1` | Redis host |
+| `sync.redis.port` | Integer | `6379` | Redis port |
+| `sync.redis.password` | String | empty | Redis password |
+| `sync.redis.channel` | String | `dzeconomy:sync` | Pub/sub channel |
+
+The Redis client is built in (RESP protocol), so no extra dependency is needed.
+Only signed balance deltas are broadcast; echoes are suppressed and the
+subscriber reconnects automatically.
+
+---
+
+### Bedrock and Message Rendering
+
+| Path | Type | Default | Description |
+|------|------|---------|-------------|
+| `language` | String | `en` | Language overlay to load (`messages_<code>.yml`) |
+| `bedrock.strip-hex` | Boolean | `false` | Remove `&#RRGGBB` colours for Bedrock clients |
+| `messages.minimessage` | Boolean | `true` | Parse MiniMessage tags when Adventure is present |
+
+Language overlays fall back key-by-key to `messages.yml`, so partial
+translations are safe. Legacy `&` codes keep working regardless of MiniMessage
+settings.
+
+---
+
 ## mob-rewards.yml
 
 Per-mob reward configuration. Key sections:
@@ -221,6 +356,11 @@ Every message in DZEconomy is customizable. Key sections:
 | `admin` | Admin operation messages |
 | `error` | Error messages |
 | `economy` | Economy command messages |
+| `history` | Transaction history availability |
+| `bank` | Bank command messages |
+| `wallet` | Wallet GUI availability |
+| `payouts` | Payout notifications |
+| `send.offline` | Offline payment confirmation |
 | `combat-tag` | Combat tag messages |
 | `pvp` | PVP loot messages |
 | `update` | Update notification messages |

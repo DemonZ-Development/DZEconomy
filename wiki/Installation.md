@@ -2,7 +2,7 @@
 
 # Installation Guide
 
-Setup instructions for DZEconomy v2.1.3 on all supported server platforms.
+Setup instructions for DZEconomy v2.3.0 on all supported server platforms.
 
 ---
 
@@ -10,11 +10,13 @@ Setup instructions for DZEconomy v2.1.3 on all supported server platforms.
 
 | Requirement | Details |
 |-------------|---------|
-| **Java** | 8 or newer (21 recommended) |
-| **Minecraft** | 1.9+ (varies by server software) |
+| **Java** | 17 or newer (21 recommended; 25 required for Minecraft 26.1+) |
+| **Minecraft** | 1.20.4 – 26.3 |
 | **Server Software** | Bukkit, Spigot, Paper, Folia, or Purpur |
 
-The jar compiles to Java 8 bytecode, so it loads on any server running Java 8 and up. A FeatureAdapter layer handles the version differences in the Bukkit API.
+The jar compiles to Java 17 bytecode, so it loads on any server running Java 17 and
+up. The project itself is built with JDK 25 against the Paper 26.3 API. A
+FeatureAdapter layer handles version differences in the Bukkit API.
 
 ---
 
@@ -22,7 +24,7 @@ The jar compiles to Java 8 bytecode, so it loads on any server running Java 8 an
 
 ### 1. Download
 
-Download the latest `DZEconomy-2.1.3.jar` from [Modrinth](https://modrinth.com/plugin/dzeconomy).
+Download the latest `DZEconomy-2.3.0.jar` from [Modrinth](https://modrinth.com/plugin/dzeconomy).
 
 ### 2. Place the Jar
 
@@ -31,7 +33,7 @@ Put it in your server's `plugins/` directory:
 ```
 server/
 ├── plugins/
-│   └── DZEconomy-2.1.3.jar   ← Place here
+│   └── DZEconomy-2.3.0.jar   ← Place here
 ├── server.jar
 └── ...
 ```
@@ -45,8 +47,8 @@ Start (or restart) the server. DZEconomy generates its default config files on f
 Look for this in the console:
 
 ```
-[INFO] DZEconomy v2.1.3 has been successfully enabled!
-[INFO] Running on Paper 1.21.4-...
+[INFO] DZEconomy v2.3.0 has been successfully enabled!
+[INFO] Running on Paper 26.3 (26.3.build.214-stable)
 ```
 
 ### 5. Configure
@@ -61,8 +63,8 @@ Edit `plugins/DZEconomy/config.yml` to fit your server. See the [Configuration](
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.9 – 1.26.x |
-| API Version | `1.13` |
+| Supported Versions | 1.20.4 – 26.3 |
+| API Version | `1.20` |
 | Notes | Basic support; no async chunk loading |
 
 Place the jar in `plugins/`, restart, done.
@@ -71,8 +73,8 @@ Place the jar in `plugins/`, restart, done.
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.9 – 1.26.x |
-| API Version | `1.13` |
+| Supported Versions | 1.20.4 – 26.3 |
+| API Version | `1.20` |
 | Notes | Full support |
 
 Place the jar in `plugins/`, restart, done.
@@ -81,8 +83,8 @@ Place the jar in `plugins/`, restart, done.
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.9 – 1.26.x |
-| API Version | `1.13` |
+| Supported Versions | 1.20.4 – 26.3 |
+| API Version | `1.20` |
 | Notes | **Recommended** — best performance |
 
 Place the jar in `plugins/`, restart. Paper's async chunk loading helps performance.
@@ -91,8 +93,8 @@ Place the jar in `plugins/`, restart. Paper's async chunk loading helps performa
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.19.4 – 1.26.x |
-| API Version | `1.13` |
+| Supported Versions | 1.20.4 – 26.3 |
+| API Version | `1.20` |
 | Notes | Full region-based scheduling support |
 
 Place the jar in `plugins/`, restart. DZEconomy detects Folia automatically and uses region-based schedulers. See [Folia Support](Folia-Support.md).
@@ -101,8 +103,8 @@ Place the jar in `plugins/`, restart. DZEconomy detects Folia automatically and 
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.9 – 1.26.x |
-| API Version | `1.13` |
+| Supported Versions | 1.20.4 – 26.3 |
+| API Version | `1.20` |
 | Notes | Full support (inherits Paper features) |
 
 Place the jar in `plugins/`, restart, done.
@@ -162,9 +164,14 @@ plugins/DZEconomy/
 ├── messages.yml        → All translatable messages
 ├── ranks.yml           → Rank definitions and multipliers
 ├── mob-rewards.yml     → Mob kill reward configuration
+├── banks.yml           → Bank accounts (created when banks are used)
+├── transactions.yml    → Transaction ledger (FlatFile backend only)
 ├── data.db             → SQLite database (default storage)
-└── transactions.log    → Transaction log (if enabled)
+└── backups/            → Timestamped zip backups and JSON snapshots
 ```
+
+`messages_es.yml` is written to the folder when `language: es` is configured,
+and is used as a reference for building other language overlays.
 
 ### Recommended First Steps
 
@@ -172,8 +179,9 @@ plugins/DZEconomy/
 2. **Configure currencies** — Starting balances, symbols, and limits
 3. **Set up ranks** — Edit `ranks.yml` to match your LuckPerms groups
 4. **Configure mob rewards** — Edit `mob-rewards.yml` for your economy
-5. **Customize messages** — Edit `messages.yml` for your language and theme
-6. **Reload** — `/economy reload` applies changes without a restart
+5. **Enable optional features** — Banks, payouts, webhooks, Redis sync, and the wallet GUI each have a config section
+6. **Customize messages** — Edit `messages.yml` for your language and theme
+7. **Reload** — `/economy reload` applies changes without a restart
 
 ---
 
@@ -234,7 +242,7 @@ plugins/DZEconomy/
 **Symptom**: Tasks not executing, "not on the main thread" errors
 
 **Solutions**:
-1. Run DZEconomy v2.1.3+ (Folia support exists since v2)
+1. Run DZEconomy v2.3.0+ (Folia support exists since v2)
 2. DZEconomy uses `FoliaAdapter` for all scheduling — no manual changes needed
 3. Look for "Folia detected! Using region-based scheduling." in the console
 4. See [Folia Support](Folia-Support.md) for known limitations

@@ -2,7 +2,7 @@
 
 # Storage Backends
 
-Storage backends, migration, backup, and performance tuning for DZEconomy v2.1.3.
+Storage backends, migration, backup, and performance tuning for DZEconomy v2.3.0.
 
 ---
 
@@ -143,6 +143,99 @@ Set `storage.mysql.use-ssl: true` to connect over SSL. Use this on remote connec
 
 ---
 
+## Transaction Ledger
+
+When `transactions.enabled: true`, every balance change is written to an audit
+ledger. Writes are batched by `TransactionManager` and flushed in the
+background, so ledger I/O never sits on the balance path.
+
+### SQLite and MySQL
+
+Both SQL backends create a `dze_transactions` table automatically:
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `id` | `VARCHAR(36)` | Transaction UUID (primary key) |
+| `player_uuid` | `VARCHAR(36)` | Player whose balance changed |
+| `counterparty_uuid` | `VARCHAR(36)` | Other player, if any |
+| `currency_type` | `VARCHAR(16)` | `money`, `mobcoin`, or `gem` |
+| `tx_type` | `VARCHAR(32)` | `TRANSFER`, `TAX`, `ADMIN_ADD`, `PAYOUT`, etc. |
+| `amount` | `REAL` | Signed delta (positive = credited) |
+| `balance_after` | `REAL` | Balance after the change |
+| `timestamp` | `BIGINT` | Unix epoch milliseconds |
+| `detail` | `VARCHAR(255)` | Free-form context (admin, reason, …) |
+
+Indexes are created for `(player_uuid, timestamp)`, `timestamp`, and `tx_type`
+so history, supply, tax, and retention queries stay fast.
+
+```sql
+-- Recent history for one player
+SELECT * FROM dze_transactions
+WHERE player_uuid = ?
+ORDER BY timestamp DESC
+LIMIT 8 OFFSET 0;
+
+-- All-time tax collected
+SELECT COALESCE(SUM(amount), 0) FROM dze_transactions
+WHERE tx_type = 'TAX' AND currency_type = 'money';
+```
+
+### FlatFile Backend
+
+The FlatFile backend keeps the same entries in `plugins/DZEconomy/transactions.yml`.
+Writes are async and the file is capped by
+`transactions.max-flatfile-entries` (oldest entries are dropped first).
+
+### Retention
+
+Old entries can be removed automatically:
+
+```yaml
+transactions:
+  retention-days: 90   # 0 disables automatic purging
+```
+
+You can also purge on demand with `/economy purge <days> confirm`.
+Both paths only delete ledger rows; player balances are never touched.
+
+> The ledger is the audit trail, not the source of truth. Balances live in
+> `dze_players` (SQL) or the player data files. Deleting ledger rows cannot
+> change anyone's balance.
+
+---
+
+## Banks
+
+Bank accounts are stored in `plugins/DZEconomy/banks.yml` regardless of the
+chosen storage backend. This keeps bank data portable when you migrate between
+SQLite and MySQL.
+
+```yaml
+banks:
+  vault:
+    owner: 069a79f4-44e9-4726-a5be-fca90e38aaf5
+    balance: 12500.0
+    members:
+      - 069a79f4-44e9-4726-a5be-fca90e38aaf5
+```
+
+| Field | Description |
+|-------|-------------|
+| `owner` | UUID of the bank owner |
+| `balance` | Stored balance (always in the currency set by `banks.currency`) |
+| `members` | UUIDs allowed to deposit/withdraw |
+
+- Operations are synchronized per bank in `BankManager`.
+- Deposits and withdrawals create ledger entries in the bank currency.
+- Withdrawals that would push a wallet over its `max-balance` are rejected.
+- When Vault is installed the same accounts are exposed through the Vault bank
+  API, so other plugins see one consistent balance.
+
+The file is written on every bank mutation. Back it up together with
+`data.db` (or your MySQL dump) to keep balances and banks in sync.
+
+---
+
 ## Migration Between Backends
 
 Migrate live between storage backends with `/economy migrate`.
@@ -191,9 +284,65 @@ Back up your data before migrating. Warn players the server may lag briefly. Run
 
 ## Backup and Restore
 
+DZEconomy creates two kinds of backups:
+
+| Artifact | Path | Purpose | Restorable live? |
+|----------|------|---------|------------------|
+| **Portable snapshot** | `backups/economy_<timestamp>.json` | Balances only, backend-independent | Yes — `/economy restore` |
+| **Full zip backup** | `backups/backup_<timestamp>.zip` | Entire plugin data folder | No — stop the server and unpack |
+
 ### Manual Backups
 
-Run `/economy backup` to create a timestamped backup in `plugins/DZEconomy/backups/`.
+Run `/economy backup` to create both artifacts. The portable snapshot is written
+first, then the full directory zip.
+
+The same snapshot is created as a safety step before `/economy migrate` and
+before a snapshot restore.
+
+### Portable Snapshots
+
+Snapshots use a small versioned JSON format:
+
+```json
+{
+  "format": 1,
+  "created-at": 1761264000000,
+  "server": "Paper",
+  "players": [
+    {
+      "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+      "name": "Notch",
+      "balances": {
+        "money": 1500.0,
+        "mobcoin": 42.0,
+        "gem": 3.0
+      }
+    }
+  ]
+}
+```
+
+Because the file contains only balances, it can be restored into a different
+storage backend or on a different server.
+
+### Restoring a Snapshot
+
+```
+/economy restore              → List recent snapshots
+/economy restore list         → List snapshot file names
+/economy restore economy_2026-10-23_12-00-00.json
+```
+
+The restore process:
+
+1. Validates the file name and parses the snapshot.
+2. Creates a safety snapshot of the current balances first.
+3. Applies balances through `CurrencyManager`, so `BalanceChangeEvent`,
+   `EconomyTransactionEvent`, and `ADMIN_SET` ledger entries still run.
+4. Refreshes online players and the leaderboard cache.
+
+A restore does **not** delete players who are missing from the snapshot, and it
+does not touch banks. Restore banks by copying `banks.yml` from a full backup.
 
 ### File-Level Backups
 
@@ -203,7 +352,7 @@ Copy the whole data folder for a complete backup:
 cp -r plugins/DZEconomy/ backups/DZEconomy_$(date +%Y%m%d_%H%M%S)/
 ```
 
-### Restoring from Backup
+### Restoring from a Full Backup
 
 1. Stop the server.
 2. Back up the current `plugins/DZEconomy/` folder, just in case.
@@ -267,7 +416,10 @@ DZEconomy caches player data in memory for fast access:
 
 - **Online players** — always cached
 - **Offline players** — loaded on demand, not cached by default
-- **PlaceholderAPI** — 3-second placeholder cache with automatic eviction
+- **PlaceholderAPI** — 5-second placeholder cache (10,000 entries); transaction counts are cached for 30 seconds
+- **Leaderboards** — shared cache for `leaderboard.cache-seconds` (default 60), used by top commands and placeholders
+- **Banks** — held in memory and written to `banks.yml` after each change
+- **Ledger** — batched writes; reads for history and reports go to storage on demand
 
 ---
 

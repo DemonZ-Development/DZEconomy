@@ -8,7 +8,7 @@ A multi-currency economy plugin for Minecraft. By [DemonZ Development](https://d
 
 ## Overview
 
-DZEconomy gives you three currencies, a rank multiplier system, combat tagging, PVP loot, and mob rewards in one plugin. It runs on Bukkit, Spigot, Paper, Folia, and Purpur, from Minecraft 1.9 through 1.26.x.
+DZEconomy gives you three currencies, a rank multiplier system, combat tagging, PVP loot, and mob rewards in one plugin. It also includes an auditable transaction ledger, shared banks, a wallet GUI, recurring payouts, webhooks, and optional Redis sync. It runs on Bukkit, Spigot, Paper, Folia, and Purpur, from Minecraft 1.20.4 through 26.3.
 
 ### The Three Currencies
 
@@ -28,8 +28,17 @@ DZEconomy gives you three currencies, a rank multiplier system, combat tagging, 
 - **Currency conversion** — Convert between currencies with rates and fees
 - **Balance top** — Per-currency and global leaderboards with pagination
 - **Payment requests** — Request, accept, and deny payments
-- **PlaceholderAPI support** — 15+ placeholders with 3-second caching
+- **Offline payments** — Send to offline players when enabled
+- **Transaction ledger** — Batched audit log with paginated history, tax/supply reports, and retention
+- **Banks** — Shared accounts with deposits, withdrawals, members, and Vault bank support
+- **Wallet GUI** — Configurable overview of every enabled currency
+- **Recurring payouts** — Timed server rewards with permission and playtime filters
+- **Webhooks** — Discord-compatible asynchronous transaction notifications
+- **Redis sync** — Optional multi-server balance synchronisation with no extra dependency
+- **PlaceholderAPI support** — 25+ placeholders with caching, including net worth, banks, transaction counts, and top positions
 - **Three storage backends** — SQLite, MySQL (HikariCP), and Flat File, with live migration
+- **Portable snapshots** — `/economy backup` and `/economy restore` for safe balance recovery
+- **Language overlays** — `messages_es.yml` ships as an example; MiniMessage is supported
 - **Folia compatible** — Region-based scheduling out of the box
 - **Update checker** — Automatic notifications from Modrinth
 - **Auto-save and backups** — Configurable intervals and manual backups
@@ -42,7 +51,7 @@ DZEconomy gives you three currencies, a rank multiplier system, combat tagging, 
 
 ### 1. Install
 
-1. Download the latest **DZEconomy v2.1.3** jar from [Modrinth](https://modrinth.com/plugin/dzeconomy)
+1. Download the latest **DZEconomy v2.3.0** jar from [Modrinth](https://modrinth.com/plugin/dzeconomy)
 2. Drop it in your server's `plugins/` folder
 3. Restart the server
 
@@ -51,8 +60,8 @@ DZEconomy gives you three currencies, a rank multiplier system, combat tagging, 
 You should see this in the console:
 
 ```
-[INFO] DZEconomy v2.1.3 has been successfully enabled!
-[INFO] Running on Paper 1.21.4-...
+[INFO] DZEconomy v2.3.0 has been successfully enabled!
+[INFO] Running on Paper 26.3 (26.3.build.214-stable)
 ```
 
 ### 3. Play
@@ -64,6 +73,8 @@ Players can immediately use:
 /mobcoin        → Check their MobCoin balance
 /gem            → Check their Gem balance
 /money send Steve 100  → Send $100 to Steve
+/money history        → View your recent transactions
+/money wallet         → Open the wallet GUI
 ```
 
 > New players start with **$500.00** by default. Change it under `currencies.money.starting-balance` in `config.yml`.
@@ -106,7 +117,7 @@ DZEconomy is licensed under the GNU General Public License v3.0. See [LICENSE](h
 ---
 
 <p align="center">
-  DZEconomy v2.1.3 — by <a href="https://demonzdevelopment.online">DemonZ Development</a>
+  DZEconomy v2.3.0 — by <a href="https://demonzdevelopment.online">DemonZ Development</a>
 </p>
 
 ---
