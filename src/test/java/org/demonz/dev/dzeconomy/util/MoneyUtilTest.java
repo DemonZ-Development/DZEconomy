@@ -1,4 +1,4 @@
-package online.demonzdevelopment.dzeconomy.util;
+package org.demonz.dev.dzeconomy.util;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -6,16 +6,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * Tests for {@link MoneyUtil}.
- * Verifies that BigDecimal-based arithmetic avoids floating-point
- * precision errors (e.g. 0.1 + 0.2 == 0.3).
- */
 class MoneyUtilTest {
 
-    // ====================================================================
-    // Precision — the core purpose of MoneyUtil
-    // ====================================================================
 
     @Nested
     @DisplayName("Floating-point precision")
@@ -25,7 +17,6 @@ class MoneyUtilTest {
         @DisplayName("0.1 + 0.2 == 0.30 (not 0.30000000000000004)")
         void testAdditionPrecision() {
             double nativeResult = 0.1 + 0.2;
-            // Native double: 0.30000000000000004
             assertThat(nativeResult).isNotEqualTo(0.3);
 
             double moneyResult = MoneyUtil.add(0.1, 0.2);
@@ -50,9 +41,6 @@ class MoneyUtilTest {
         }
     }
 
-    // ====================================================================
-    // Rounding
-    // ====================================================================
 
     @Nested
     @DisplayName("Rounding")
@@ -77,9 +65,6 @@ class MoneyUtilTest {
         }
     }
 
-    // ====================================================================
-    // Comparison
-    // ====================================================================
 
     @Nested
     @DisplayName("Comparison")
@@ -104,9 +89,6 @@ class MoneyUtilTest {
         }
     }
 
-    // ====================================================================
-    // Utility
-    // ====================================================================
 
     @Nested
     @DisplayName("Utility operations")
@@ -116,6 +98,55 @@ class MoneyUtilTest {
         @DisplayName("compare-based validation works")
         void testCompareUtility() {
             assertThat(MoneyUtil.compare(1.0, 1.0)).isEqualTo(0);
+        }
+
+        @Test
+        @DisplayName("round with scale 0 truncates decimals")
+        void testRoundWithScale0() {
+            assertThat(MoneyUtil.round(5.67, 0)).isEqualTo(6.0);
+            assertThat(MoneyUtil.round(5.49, 0)).isEqualTo(5.0);
+        }
+
+        @Test
+        @DisplayName("round with scale 3 preserves more precision")
+        void testRoundWithScale3() {
+            assertThat(MoneyUtil.round(1.23456, 3)).isEqualTo(1.235);
+        }
+
+        @Test
+        @DisplayName("add with scale 0 returns integer")
+        void testAddWithScale0() {
+            assertThat(MoneyUtil.add(1.2, 2.3, 0)).isEqualTo(4.0);
+        }
+
+        @Test
+        @DisplayName("subtract with scale 0 rounds to integer")
+        void testSubtractWithScale0() {
+            assertThat(MoneyUtil.subtract(5.7, 2.3, 0)).isEqualTo(3.0);
+        }
+
+        @Test
+        @DisplayName("multiply with scale 0 rounds to integer")
+        void testMultiplyWithScale0() {
+            assertThat(MoneyUtil.multiply(2.5, 1.2, 0)).isEqualTo(3.0);
+        }
+
+        @Test
+        @DisplayName("formatAmount renders grouping with two decimals")
+        void testFormatAmountScale2() {
+            assertThat(MoneyUtil.formatAmount(1234.5, 2)).isEqualTo("1,234.50");
+        }
+
+        @Test
+        @DisplayName("formatAmount renders whole numbers at scale 0")
+        void testFormatAmountScale0() {
+            assertThat(MoneyUtil.formatAmount(1234.56, 0)).isEqualTo("1,235");
+        }
+
+        @Test
+        @DisplayName("formatAmount clamps negative scales to zero")
+        void testFormatAmountNegativeScale() {
+            assertThat(MoneyUtil.formatAmount(99.9, -2)).isEqualTo("100");
         }
     }
 }

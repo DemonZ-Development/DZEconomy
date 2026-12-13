@@ -1,7 +1,7 @@
-package online.demonzdevelopment.dzeconomy.adapter;
+package org.demonz.dev.dzeconomy.adapter;
 
-import online.demonzdevelopment.dzeconomy.adapter.impl.LegacyServerAdapter;
-import online.demonzdevelopment.dzeconomy.adapter.impl.ModernServerAdapter;
+import org.demonz.dev.dzeconomy.adapter.impl.LegacyServerAdapter;
+import org.demonz.dev.dzeconomy.adapter.impl.ModernServerAdapter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

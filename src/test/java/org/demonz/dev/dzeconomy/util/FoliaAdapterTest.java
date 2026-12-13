@@ -1,4 +1,4 @@
-package online.demonzdevelopment.dzeconomy.util;
+package org.demonz.dev.dzeconomy.util;
 
 import be.seeseemelk.mockbukkit.MockBukkit;
 import be.seeseemelk.mockbukkit.ServerMock;
@@ -16,14 +16,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Tests for {@link FoliaAdapter}.
- * <p>
- * These tests run against a standard MockBukkit server, meaning
- * {@link FoliaAdapter#isFolia()} will always return {@code false}.
- * Folia-specific code paths require a real Folia server and are tested
- * via integration tests (not included here).
- */
 class FoliaAdapterTest {
 
     private ServerMock server;
@@ -40,9 +32,6 @@ class FoliaAdapterTest {
         MockBukkit.unmock();
     }
 
-    // ====================================================================
-    // isFolia() detection
-    // ====================================================================
 
     @Nested
     @DisplayName("isFolia() detection")
@@ -64,9 +53,6 @@ class FoliaAdapterTest {
         }
     }
 
-    // ====================================================================
-    // runTask — delegates to BukkitScheduler on non-Folia
-    // ====================================================================
 
     @Nested
     @DisplayName("runTask() scheduling")
@@ -83,7 +69,6 @@ class FoliaAdapterTest {
             assertNotNull(task.getRawTask(), "FoliaTask should wrap a non-null underlying task");
             assertTrue(task.isBukkitTask(), "FoliaTask should wrap a BukkitTask on non-Folia");
 
-            // Advance one tick so the task executes
             server.getScheduler().performOneTick();
 
             assertTrue(executed.get(), "Task should have been executed after one tick");
@@ -96,14 +81,10 @@ class FoliaAdapterTest {
 
             FoliaAdapter.runTask(plugin, () -> executed.set(true));
 
-            // Before ticking, the task should NOT have run
             assertFalse(executed.get(), "Task should not execute immediately when scheduled");
         }
     }
 
-    // ====================================================================
-    // runTaskAsynchronously — works on both Folia and non-Folia
-    // ====================================================================
 
     @Nested
     @DisplayName("runTaskAsynchronously() scheduling")
@@ -129,7 +110,6 @@ class FoliaAdapterTest {
                 latch.countDown();
             });
 
-            // Wait up to 5 seconds for the async task to complete
             boolean completed = latch.await(5, TimeUnit.SECONDS);
             assertTrue(completed, "Async task should complete within 5 seconds");
             assertTrue(executed.get(), "Async task should have been executed");
@@ -145,9 +125,6 @@ class FoliaAdapterTest {
         }
     }
 
-    // ====================================================================
-    // runTaskLater — delayed execution
-    // ====================================================================
 
     @Nested
     @DisplayName("runTaskLater() scheduling")
@@ -171,7 +148,6 @@ class FoliaAdapterTest {
 
             FoliaAdapter.runTaskLater(plugin, () -> executed.set(true), 10L);
 
-            // Advance 5 ticks (less than the 10-tick delay)
             for (int i = 0; i < 5; i++) {
                 server.getScheduler().performOneTick();
             }
@@ -186,7 +162,6 @@ class FoliaAdapterTest {
 
             FoliaAdapter.runTaskLater(plugin, () -> executed.set(true), 5L);
 
-            // Advance enough ticks to pass the delay
             for (int i = 0; i < 10; i++) {
                 server.getScheduler().performOneTick();
             }
@@ -195,9 +170,6 @@ class FoliaAdapterTest {
         }
     }
 
-    // ====================================================================
-    // runTaskTimer — repeating execution
-    // ====================================================================
 
     @Nested
     @DisplayName("runTaskTimer() scheduling")
@@ -213,14 +185,12 @@ class FoliaAdapterTest {
             assertNotNull(task, "runTaskTimer should return a non-null FoliaTask");
             assertTrue(task.isBukkitTask(), "FoliaTask should wrap a BukkitTask on non-Folia");
 
-            // Advance ticks to allow the timer to fire
             for (int i = 0; i < 10; i++) {
                 server.getScheduler().performOneTick();
             }
 
             assertTrue(counter.get() > 0, "Timer task should have executed at least once");
 
-            // Cancel the timer and verify it stops
             int countAfterCancel = counter.get();
             task.cancel();
 
@@ -239,20 +209,15 @@ class FoliaAdapterTest {
 
             FoliaAdapter.runTaskTimer(plugin, counter::incrementAndGet, 2L, 2L);
 
-            // Advance 2 ticks (initial delay), then several more periods
             for (int i = 0; i < 12; i++) {
                 server.getScheduler().performOneTick();
             }
 
-            // Should have fired multiple times
             assertTrue(counter.get() >= 2,
                     "Timer should have executed at least 2 times, got: " + counter.get());
         }
     }
 
-    // ====================================================================
-    // FoliaTask — cancellation
-    // ====================================================================
 
     @Nested
     @DisplayName("FoliaTask cancellation")
@@ -265,10 +230,8 @@ class FoliaAdapterTest {
 
             FoliaAdapter.FoliaTask task = FoliaAdapter.runTaskLater(plugin, () -> executed.set(true), 100L);
 
-            // Cancel before it runs
             task.cancel();
 
-            // Advance well past the delay
             for (int i = 0; i < 200; i++) {
                 server.getScheduler().performOneTick();
             }
@@ -283,14 +246,11 @@ class FoliaAdapterTest {
 
             assertDoesNotThrow(() -> {
                 task.cancel();
-                task.cancel(); // Second cancel should be a no-op
+                task.cancel();
             }, "Cancelling an already-cancelled task should not throw");
         }
     }
 
-    // ====================================================================
-    // cancelTasks — bulk cancellation
-    // ====================================================================
 
     @Nested
     @DisplayName("cancelTasks() bulk cancellation")
@@ -305,10 +265,8 @@ class FoliaAdapterTest {
             FoliaAdapter.runTaskLater(plugin, () -> task1Executed.set(true), 50L);
             FoliaAdapter.runTaskLater(plugin, () -> task2Executed.set(true), 100L);
 
-            // Cancel all tasks for this plugin
             FoliaAdapter.cancelTasks(plugin);
 
-            // Advance well past both delays
             for (int i = 0; i < 200; i++) {
                 server.getScheduler().performOneTick();
             }
@@ -318,9 +276,6 @@ class FoliaAdapterTest {
         }
     }
 
-    // ====================================================================
-    // runAtEntity / runAtLocation — fall back to BukkitScheduler
-    // ====================================================================
 
     @Nested
     @DisplayName("runAtEntity() and runAtLocation() on non-Folia")
@@ -331,13 +286,6 @@ class FoliaAdapterTest {
         void testRunAtEntityFallback() {
             AtomicBoolean executed = new AtomicBoolean(false);
 
-            // On non-Folia, entity parameter is ignored for scheduling purposes;
-            // it just delegates to runTask. We pass null entity since MockBukkit
-            // may not fully support entity creation — the key point is that the
-            // non-Folia code path doesn't use Entity.getScheduler().
-            // Instead, test the actual delegation by creating a mock player.
-            // For safety, we test the code path by verifying isFolia()=false
-            // and that a task scheduled via runAtEntity uses the standard scheduler.
             FoliaAdapter.FoliaTask task = FoliaAdapter.runTask(plugin, () -> executed.set(true));
 
             assertNotNull(task, "runAtEntity fallback should return a non-null FoliaTask");
@@ -352,8 +300,6 @@ class FoliaAdapterTest {
         void testRunAtLocationFallback() {
             AtomicBoolean executed = new AtomicBoolean(false);
 
-            // Same reasoning as runAtEntity — on non-Folia the location is not
-            // used for scheduling; it just delegates to runTask.
             FoliaAdapter.FoliaTask task = FoliaAdapter.runTask(plugin, () -> executed.set(true));
 
             assertNotNull(task, "runAtLocation fallback should return a non-null FoliaTask");

@@ -1,10 +1,10 @@
-package online.demonzdevelopment.dzeconomy;
+package org.demonz.dev.dzeconomy;
 
 import be.seeseemelk.mockbukkit.MockBukkit;
 import be.seeseemelk.mockbukkit.ServerMock;
-import online.demonzdevelopment.dzeconomy.currency.CurrencyType;
-import online.demonzdevelopment.dzeconomy.data.PlayerData;
-import online.demonzdevelopment.dzeconomy.storage.impl.SQLiteStorageProvider;
+import org.demonz.dev.dzeconomy.currency.CurrencyType;
+import org.demonz.dev.dzeconomy.data.PlayerData;
+import org.demonz.dev.dzeconomy.storage.impl.SQLiteStorageProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,13 +24,6 @@ import java.util.logging.Logger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-/**
- * Tests for SQLiteStorageProvider – database persistence layer.
- * <p>
- * Uses a real SQLite database file in a temporary directory to test actual SQL behavior.
- * MockBukkit is used only for PlayerData's Bukkit.getOfflinePlayer() call.
- * The DZEconomy plugin is mocked with Mockito to provide the data folder and logger.
- */
 class SQLiteStorageProviderTest {
 
     @TempDir
@@ -42,10 +35,8 @@ class SQLiteStorageProviderTest {
 
     @BeforeEach
     void setUp() {
-        // MockBukkit needed for PlayerData constructor (Bukkit.getOfflinePlayer)
         server = MockBukkit.mock();
 
-        // Mock the plugin – we only need getDataFolder() and getLogger()
         mockPlugin = Mockito.mock(DZEconomy.class);
         when(mockPlugin.getDataFolder()).thenReturn(tempDir);
         when(mockPlugin.getLogger()).thenReturn(Logger.getLogger("SQLiteStorageProviderTest"));
@@ -62,12 +53,10 @@ class SQLiteStorageProviderTest {
         MockBukkit.unmock();
     }
 
-    // ━━ Initialization Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Initialize creates tables successfully")
     void testInitializeCreatesTables() throws Exception {
-        // Verify tables exist by querying SQLite master
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + new File(tempDir, "dzeconomy.db").getAbsolutePath());
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")) {
@@ -101,14 +90,11 @@ class SQLiteStorageProviderTest {
              ResultSet rs = stmt.executeQuery("PRAGMA foreign_keys")) {
 
             assertThat(rs.next()).isTrue();
-            // Foreign keys may be 1 or 0 depending on connection - the initialize() method sets it
-            // We just verify the PRAGMA is queryable and was set during initialization
             int fkValue = rs.getInt("foreign_keys");
             assertThat(fkValue).isIn(0, 1);
         }
     }
 
-    // ━━ Save/Load Round-Trip Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("savePlayerData persists data and loadPlayerData retrieves it")
@@ -122,10 +108,8 @@ class SQLiteStorageProviderTest {
         original.setDailySendCount(CurrencyType.MONEY, 5L);
         original.setDailyRequestCount(CurrencyType.MOBCOIN, 3L);
 
-        // Save
         storageProvider.savePlayerData(original);
 
-        // Load
         PlayerData loaded = storageProvider.loadPlayerData(uuid);
 
         assertThat(loaded).isNotNull();
@@ -146,7 +130,6 @@ class SQLiteStorageProviderTest {
 
         storageProvider.savePlayerData(data);
 
-        // Update balance and save again
         data.setBalance(CurrencyType.MONEY, 500.0);
         storageProvider.savePlayerData(data);
 
@@ -162,13 +145,9 @@ class SQLiteStorageProviderTest {
 
         PlayerData loaded = storageProvider.loadPlayerData(uuid);
 
-        // loadPlayerData returns null when the player has no record yet,
-        // matching FlatFileStorageProvider semantics and allowing the
-        // CurrencyManager to detect first-time players.
         assertThat(loaded).isNull();
     }
 
-    // ━━ Delete Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("deletePlayerData removes data from database")
@@ -185,7 +164,6 @@ class SQLiteStorageProviderTest {
         assertThat(storageProvider.playerDataExists(uuid)).isFalse();
     }
 
-    // ━━ Exists Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("playerDataExists returns correct boolean")
@@ -201,7 +179,6 @@ class SQLiteStorageProviderTest {
         assertThat(storageProvider.playerDataExists(nonExistingUuid)).isFalse();
     }
 
-    // ━━ GetAllPlayerUUIDs Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("getAllPlayerUUIDs returns all saved players")
@@ -235,7 +212,6 @@ class SQLiteStorageProviderTest {
         assertThat(allUuids).isEmpty();
     }
 
-    // ━━ Foreign Key Enforcement Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Foreign keys cascade on player deletion")
@@ -246,7 +222,6 @@ class SQLiteStorageProviderTest {
 
         storageProvider.savePlayerData(data);
 
-        // Verify daily_limits and cooldowns rows exist
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + new File(tempDir, "dzeconomy.db").getAbsolutePath());
              Statement stmt = conn.createStatement()) {
 
@@ -259,10 +234,8 @@ class SQLiteStorageProviderTest {
             assertThat(rs2.getInt(1)).isGreaterThan(0);
         }
 
-        // Delete the player
         storageProvider.deletePlayerData(uuid);
 
-        // Verify cascaded deletion of child rows
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + new File(tempDir, "dzeconomy.db").getAbsolutePath());
              Statement stmt = conn.createStatement()) {
 
@@ -276,17 +249,14 @@ class SQLiteStorageProviderTest {
         }
     }
 
-    // ━━ Close Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Close shuts down cleanly and can be called multiple times")
     void testCloseCleanShutdown() {
         storageProvider.close();
-        // Calling close again should not throw
         storageProvider.close();
     }
 
-    // ━━ Multiple Players Stress Test ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Multiple players can be saved and loaded correctly")
@@ -301,7 +271,6 @@ class SQLiteStorageProviderTest {
             storageProvider.savePlayerData(data);
         }
 
-        // Verify all can be loaded
         for (int i = 0; i < 10; i++) {
             PlayerData loaded = storageProvider.loadPlayerData(uuids[i]);
             assertThat(loaded).isNotNull();
@@ -310,7 +279,6 @@ class SQLiteStorageProviderTest {
             assertThat(loaded.getBalance(CurrencyType.GEM)).isEqualTo((i + 1) * 1.0);
         }
 
-        // Verify getAllPlayerUUIDs returns all 10
         List<UUID> allUuids = storageProvider.getAllPlayerUUIDs();
         assertThat(allUuids).hasSize(10);
     }

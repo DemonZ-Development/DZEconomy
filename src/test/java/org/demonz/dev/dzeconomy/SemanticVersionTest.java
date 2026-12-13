@@ -1,19 +1,14 @@
-package online.demonzdevelopment.dzeconomy.update;
+package org.demonz.dev.dzeconomy.update;
 
-import online.demonzdevelopment.dzeconomy.update.SemanticVersion;
+import org.demonz.dev.dzeconomy.update.SemanticVersion;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Tests for SemanticVersion – version comparison and parsing logic.
- * Pure unit tests, no Bukkit dependency needed.
- */
 class SemanticVersionTest {
 
-    // ━━ Parsing Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Parse standard version string")
@@ -59,7 +54,6 @@ class SemanticVersionTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    // ━━ Comparison Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("2.0.0 > 1.9.9 (major version difference)")
@@ -107,7 +101,6 @@ class SemanticVersionTest {
         SemanticVersion alpha = new SemanticVersion("2.0.0-alpha");
         SemanticVersion beta = new SemanticVersion("2.0.0-beta");
 
-        // "alpha" < "beta" lexicographically
         assertThat(beta.isNewerThan(alpha)).isTrue();
         assertThat(alpha.isNewerThan(beta)).isFalse();
     }
@@ -133,7 +126,6 @@ class SemanticVersionTest {
         assertThat(v1.isNewerThan(v2)).isFalse();
     }
 
-    // ━━ Comparable Contract Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("compareTo is consistent with equals")
@@ -141,7 +133,6 @@ class SemanticVersionTest {
         SemanticVersion v1 = new SemanticVersion("1.0.0");
         SemanticVersion v2 = new SemanticVersion("1.0.0");
 
-        // If compareTo returns 0, the versions should be "equal" in ordering
         assertThat(v1.compareTo(v2)).isEqualTo(0);
     }
 
@@ -169,7 +160,6 @@ class SemanticVersionTest {
         assertThat(a.compareTo(c)).isGreaterThan(0);
     }
 
-    // ━━ Edge Case Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Version with leading/trailing whitespace is trimmed")
@@ -194,7 +184,6 @@ class SemanticVersionTest {
         SemanticVersion noSuffix = new SemanticVersion("1.0.0");
         SemanticVersion withSuffix = new SemanticVersion("1.0.0-release");
 
-        // No suffix (release) > with suffix (pre-release-like)
         assertThat(noSuffix.isNewerThan(withSuffix)).isTrue();
     }
 }

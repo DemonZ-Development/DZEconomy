@@ -1,9 +1,9 @@
-package online.demonzdevelopment.dzeconomy;
+package org.demonz.dev.dzeconomy;
 
 import be.seeseemelk.mockbukkit.MockBukkit;
 import be.seeseemelk.mockbukkit.ServerMock;
-import online.demonzdevelopment.dzeconomy.currency.CurrencyType;
-import online.demonzdevelopment.dzeconomy.data.PlayerData;
+import org.demonz.dev.dzeconomy.currency.CurrencyType;
+import org.demonz.dev.dzeconomy.data.PlayerData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,10 +20,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Tests for the PlayerData model – the per-player data store.
- * Uses MockBukkit for Bukkit.getOfflinePlayer() in the PlayerData constructor.
- */
 class PlayerDataTest {
 
     private ServerMock server;
@@ -38,7 +34,6 @@ class PlayerDataTest {
         MockBukkit.unmock();
     }
 
-    // ━━ Initialization Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("PlayerData initializes with default balances from CurrencyType")
@@ -46,7 +41,6 @@ class PlayerDataTest {
         UUID uuid = UUID.randomUUID();
         PlayerData data = new PlayerData(uuid);
 
-        // CurrencyType default balances are all 0.0
         for (CurrencyType type : CurrencyType.values()) {
             assertThat(data.getBalance(type)).isEqualTo(type.getDefaultBalance());
         }
@@ -73,7 +67,6 @@ class PlayerDataTest {
         }
     }
 
-    // ━━ Balance Operation Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("addBalance increases balance atomically")
@@ -96,7 +89,6 @@ class PlayerDataTest {
 
         double result = data.addBalance(CurrencyType.MONEY, -10.0);
 
-        // Negative amount is rejected, balance unchanged
         assertThat(result).isEqualTo(50.0);
         assertThat(data.getBalance(CurrencyType.MONEY)).isEqualTo(50.0);
     }
@@ -123,7 +115,6 @@ class PlayerDataTest {
 
         double result = data.removeBalance(CurrencyType.MONEY, 200.0);
 
-        // Balance is clamped to 0, not allowed to go negative
         assertThat(result).isEqualTo(0.0);
         assertThat(data.getBalance(CurrencyType.MONEY)).isEqualTo(0.0);
     }
@@ -189,7 +180,6 @@ class PlayerDataTest {
         assertThat(data.getBalance(CurrencyType.MONEY)).isEqualTo(threadCount * amountPerThread);
     }
 
-    // ━━ Daily Count Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("incrementDailySendCount increments correctly")
@@ -229,7 +219,6 @@ class PlayerDataTest {
         UUID uuid = UUID.randomUUID();
         PlayerData data = new PlayerData(uuid);
 
-        // Increment some daily counts
         data.incrementDailySendCount(CurrencyType.MONEY);
         data.incrementDailySendCount(CurrencyType.MONEY);
         data.incrementDailyRequestCount(CurrencyType.MOBCOIN);
@@ -237,17 +226,14 @@ class PlayerDataTest {
         assertThat(data.getDailySendCount(CurrencyType.MONEY)).isEqualTo(2L);
         assertThat(data.getDailyRequestCount(CurrencyType.MOBCOIN)).isEqualTo(1L);
 
-        // Reset
         data.resetDailyCounts();
 
-        // All daily counts should be zero
         for (CurrencyType type : CurrencyType.values()) {
             assertThat(data.getDailySendCount(type)).isEqualTo(0L);
             assertThat(data.getDailyRequestCount(type)).isEqualTo(0L);
         }
     }
 
-    // ━━ Money Sent/Received Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("addMoneySent and addMoneyReceived accumulate correctly")
@@ -263,7 +249,6 @@ class PlayerDataTest {
         assertThat(data.getMoneyReceived(CurrencyType.MONEY)).isEqualTo(75.0);
     }
 
-    // ━━ Unmodifiable View Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("getBalances returns unmodifiable view")
@@ -276,13 +261,11 @@ class PlayerDataTest {
 
         assertThat(balances.get(CurrencyType.MONEY)).isEqualTo(100.0);
 
-        // Attempting to modify should throw
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                 balances.put(CurrencyType.MONEY, 999.0)
         ).isInstanceOf(UnsupportedOperationException.class);
     }
 
-    // ━━ Username Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("Username can be set and retrieved")
@@ -295,7 +278,6 @@ class PlayerDataTest {
         assertThat(data.getUsername()).isEqualTo("TestPlayer");
     }
 
-    // ━━ Timestamp Tests ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     @Test
     @DisplayName("firstJoin and lastSeen are set on creation")

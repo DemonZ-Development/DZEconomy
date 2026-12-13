@@ -1,4 +1,4 @@
-package online.demonzdevelopment.dzeconomy;
+package org.demonz.dev.dzeconomy;
 
 import be.seeseemelk.mockbukkit.MockBukkit;
 import be.seeseemelk.mockbukkit.ServerMock;
@@ -9,10 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Tests for the main DZEconomy plugin lifecycle.
- * Uses MockBukkit to simulate the Bukkit server environment.
- */
 class DZEconomyTest {
 
     private ServerMock server;
@@ -42,15 +38,12 @@ class DZEconomyTest {
 
         plugin.onDisable();
 
-        // After disable, the static instance should be nulled out
         assertThat(DZEconomy.getInstance()).isNull();
     }
 
     @Test
     @DisplayName("Startup banner prints without throwing")
     void testStartupBannerPrints() {
-        // The plugin has already enabled in setUp(), which calls printStartupBanner().
-        // If the banner method threw an exception, the plugin would not have enabled.
         assertThat(plugin.isEnabled()).isTrue();
     }
 
@@ -60,7 +53,6 @@ class DZEconomyTest {
         assertThat(plugin.getConfigManager()).isNotNull();
         assertThat(plugin.getConfigManager().getConfig()).isNotNull();
 
-        // The default config.yml should have config-version >= 2
         int configVersion = plugin.getConfigManager().getConfig().getInt("config-version", -1);
         assertThat(configVersion).isGreaterThanOrEqualTo(2);
     }
