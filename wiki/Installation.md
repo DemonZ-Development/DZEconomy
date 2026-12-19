@@ -1,4 +1,4 @@
-![DZEconomy Banner](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.png)
+![DZEconomy Banner](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.webp)
 
 # Installation Guide
 
@@ -63,7 +63,7 @@ Edit `plugins/DZEconomy/config.yml` to fit your server. See the [Configuration](
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 - 26.4 |
+| Supported Versions | 1.20.4 - 26.4.1 |
 | API Version | `1.20` |
 | Notes | Basic support; no async chunk loading |
 
@@ -73,7 +73,7 @@ Place the jar in `plugins/`, restart, done.
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 - 26.4 |
+| Supported Versions | 1.20.4 - 26.4.1 |
 | API Version | `1.20` |
 | Notes | Full support |
 
@@ -83,7 +83,7 @@ Place the jar in `plugins/`, restart, done.
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 - 26.4 |
+| Supported Versions | 1.20.4 - 26.4.1 |
 | API Version | `1.20` |
 | Notes | **Recommended** — best performance |
 
@@ -93,7 +93,7 @@ Place the jar in `plugins/`, restart. Paper's async chunk loading helps performa
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 - 26.4 |
+| Supported Versions | 1.20.4 - 26.4.1 |
 | API Version | `1.20` |
 | Notes | Full region-based scheduling support |
 
@@ -103,7 +103,7 @@ Place the jar in `plugins/`, restart. DZEconomy detects Folia automatically and 
 
 | Item | Details |
 |------|---------|
-| Supported Versions | 1.20.4 - 26.4 |
+| Supported Versions | 1.20.4 - 26.4.1 |
 | API Version | `1.20` |
 | Notes | Full support (inherits Paper features) |
 

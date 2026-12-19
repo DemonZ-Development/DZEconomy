@@ -1,88 +1,44 @@
-![DZEconomy Banner](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.png)
-
+[![DZEconomy](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.webp)](https://demonz.org)
 # DZEconomy
 
-**Multi-currency economy plugin** — v2.4.0 by DemonZ Development
+DZEconomy is a multi-currency economy plugin for Bukkit, Spigot, Paper, Purpur, and Folia servers. It gives you Money, MobCoins, and Gems in one jar with no required dependencies, plus optional banks, ranks, mob rewards, and cross-server sync.
+
+It is:
+
+* **multi-currency** - Money (`$`), MobCoins (`⛃`), and Gems (`◆`) out of the box, each independently configurable or toggleable.
+* **fast** - async database operations, a batched transaction ledger, and cached leaderboards and placeholders.
+* **flexible** - SQLite (default), MySQL with HikariCP, or FlatFile storage, with live migration via `/economy migrate` and portable JSON snapshots.
+* **built for modern servers** - Minecraft `1.20.4` through `26.4.1` in a single Java 17 bytecode jar compiled against the Paper `26.4.1` API.
+* **customizable** - editable configs, MiniMessage and hex colors, language overlays (`messages_es.yml` bundled), Bedrock hex stripping, and a configurable `/wallet` GUI.
+* **free and open source** - released under GNU GPLv3 with full source code on GitHub.
+
+### Also Included
+
+* **Economy controls** - payment requests, currency conversion with fees, optional daily limits, cooldowns, offline sends, and large-transfer confirmations.
+* **Combat & PvP** - 15-second combat tagging (`kill-on-logout` configurable), PvP loot drops with minimum balance protection, and world blacklists.
+* **Mob rewards** - category tables (`neutral`, `easy`, `hard`, `boss`, `custom` with MythicMobs support), kill streaks, global multipliers, and events via `/economy event`.
+* **Ledger & banks** - `/money history`, supply/tax/audit reports, and optional shared `/bank` accounts with Vault bank API support (`banks.enabled: false` by default; stored in `dze_banks` on SQLite/MySQL or `banks.yml` on FlatFile).
+* **Optional integrations** - LuckPerms rank multipliers, PlaceholderAPI (`%dz_*%`), Vault banks, recurring payouts, Discord-compatible webhooks, and Redis sync (built-in client).
+
+For full command tables, permissions, and configuration details, see the [Commands Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Commands), [Permissions Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Permissions), and [Configuration Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Configuration).
+
+### Quick Start
+1. Drop `DZEconomy-2.4.0.jar` into your `plugins/` folder (Java `17+` on `1.20.4`, Java `21` on `1.20.5` to `1.21.x`, Java `25` on `26.1+`).
+2. Restart your server once to generate configs and `data.db`.
+3. Players can use `/money`, `/mobcoin`, `/gem`, and `/wallet` right away.
+4. Edit `config.yml`, `ranks.yml`, and `mob-rewards.yml`, then run `/economy reload`.
+
+### Useful Links
+For the latest jars and quick updates, head to [demonz.org](https://demonz.org).
+
+Full setup guides, commands, permissions, and API docs live on the [wiki](https://github.com/DemonZ-Development/DZEconomy/wiki). Check there first when configuring optional features like banks, MySQL, or Redis sync.
+
+Support is available on [Discord](https://discord.gg/GYsTt96ypf). If something is unclear or you need help with setup, that is the fastest place to ask.
+
+If you run into a bug, please [open an issue on GitHub](https://github.com/DemonZ-Development/DZEconomy/issues).
 
 ---
 
-## About
+## Sponsored By
 
-DZEconomy gives you three currencies out of the box: Money, MobCoins, and Gems. Rank multipliers, combat tagging, PvP loot, and mob rewards come standard. Version 2.4.0 adds an auditable transaction ledger, shared banks, a wallet GUI, recurring payouts, webhooks, and optional Redis sync. Every feature is configurable through YAML files, and all messages can be customized.
-
----
-
-## Key Features
-
-- **3 Currencies** — Money ($), MobCoins (⛃), Gems (◆), each with independent symbols, decimals, starting balance, max balance, and transaction limits
-- **Rank Multipliers** — LuckPerms integration for per-currency earning bonuses, plus cooldown reduction, daily limit increases, combat tag bypass, and interest
-- **Combat Tagging** — Blocks economy actions during PvP, with a configurable duration and action bar indicator
-- **PvP Loot** — Kill players to take a configurable percentage of their balance, with minimum balance protection and world blacklists
-- **Mob Rewards** — Per-mob drops across 4 categories with kill streak bonuses and rank multipliers
-- **Currency Conversion** — Convert between currencies with configurable rates and fees
-- **Payment Requests** — Request, accept, and deny with a timeout and pending request cap
-- **Balance Leaderboards** — Per-currency and global baltop with pagination and a shared cache
-- **Transaction Ledger** — Batched audit log with paginated history, tax/supply reports, and retention
-- **Banks** — Shared accounts with deposits, withdrawals, members, and Vault bank support
-- **Wallet GUI** — Configurable overview of every enabled currency
-- **Recurring Payouts** — Timed rewards with permission and playtime filters
-- **Webhooks** — Discord-compatible asynchronous transaction notifications
-- **Redis Sync** — Optional multi-server balance synchronisation with no extra dependency
-- **Portable Snapshots** — Live `/economy backup` and `/economy restore` balance recovery
-- **Language Overlays** — MiniMessage support and a bundled `messages_es.yml` example
-- **Placeholders** — 25+ PlaceholderAPI placeholders with 5-second caching
-- **Storage Backends** — SQLite by default, MySQL with connection pooling, plus FlatFile migration. Live migration between them
-- **Folia Native** — Full region-based scheduling with automatic detection
-- **Wide Compatibility** — Same jar runs from Java 17 and Minecraft 1.20.4 through Java 25 and Minecraft 26.4.1
-- **Auto-Save and Backups** — Configurable intervals and manual backup creation
-
----
-
-## Installation
-
-1. Download `DZEconomy-2.4.0.jar`
-2. Place it in `plugins/`
-3. Restart the server
-4. Run `/economy reload` after configuring
-
-**Requirements:** Java 17+ (21 recommended, 25 for Minecraft 26.1+), Minecraft 1.20.4 - 26.4.1, Bukkit/Spigot/Paper/Folia/Purpur
-
----
-
-## Quick Start
-
-```
-/money           → Check balance
-/money send Steve 100  → Send $100
-/money history   → Recent transactions
-/money wallet    → Open the wallet GUI
-/money top       → Leaderboard
-/bank create vault      → Create a shared bank
-/mobcoin         → MobCoin balance
-/gem             → Gem balance
-/economy reload  → Apply config changes
-```
-
----
-
-## Configuration
-
-**config.yml** — Storage, currencies, transfer limits, conversion rates, PvP, combat tag, mob rewards, requests, transactions, banks, wallet, payouts, webhooks, sync, updates
-**messages.yml** — Every message customizable with color codes, hex colors, MiniMessage gradients
-**messages_<code>.yml** — Optional language overlay, with `messages_es.yml` included as an example
-**ranks.yml** — Rank definitions with per-currency multipliers, perks, and interest (requires LuckPerms)
-**mob-rewards.yml** — Per-mob reward config with categories and kill streaks
-**banks.yml** — Shared bank accounts
-
----
-
-## Links
-
-- **Wiki:** https://github.com/DemonZ-Development/DZEconomy/wiki
-- **GitHub:** https://github.com/DemonZ-Development/DZEconomy
-- **Issues:** https://github.com/DemonZ-Development/DZEconomy/issues
-- **Website:** https://demonz.org
-
----
-
-*DZEconomy v2.4.0 — Licensed under GNU GPLv3 — Made by DemonZ Development*
+[![Nexeu Hosting](https://whodoesntloveavatars.s3.fra.databucket.eu/assets/promo.png)](https://nexeu.zip)

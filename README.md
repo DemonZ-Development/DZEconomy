@@ -1,14 +1,10 @@
 <div align="center">
 
-<img src="assets/bannerv2-release.png" alt="DZEconomy Banner" width="100%">
-
-<br>
-
-<img src="assets/logo.png" alt="DZEconomy Logo" width="80">
+<img src="assets/bannerv2-release.webp" alt="DZEconomy Banner" width="100%">
 
 # DZEconomy
 
-### Multi-Currency Economy Plugin for Minecraft
+### Multi-Currency Economy Plugin for Minecraft (`1.20.4` to `26.4.1`)
 
 [![Version](https://img.shields.io/badge/version-2.4.0-gold?style=for-the-badge)](https://github.com/DemonZ-Development/DZEconomy/releases)
 [![License](https://img.shields.io/badge/license-GPL%20v3-blue?style=for-the-badge)](https://www.gnu.org/licenses/gpl-3.0.en.html)
@@ -23,105 +19,80 @@
 
 ---
 
-DZEconomy is a practical, high-performance economy plugin built for **Paper 1.20.4 - 26.4.1**, **Spigot**, **Folia**, and **Purpur**. It gives you three independent currencies out of the box: **Money**, **MobCoins**, and **Gems**, with configurable symbols, starting balances, and transaction limits. LuckPerms rank multipliers, combat tagging, PvP loot stealing, mob rewards, currency conversion, and SQLite/MySQL storage are included without extra dependencies.
+DZEconomy ships three independent currencies in one jar with no required dependencies: **Money** (`$`), **MobCoins** (`⛃`), and **Gems** (`◆`). It runs on **Bukkit**, **Spigot**, **Paper**, **Purpur**, and **Folia** from Minecraft **1.20.4** through **26.4.1** (all `26.x` releases).
 
-2.4.0 is a combined release (there are no standalone 2.2.0/2.3.0 releases). It adds an auditable transaction ledger, transaction history, shared bank accounts, a wallet GUI with history and bank screens, recurring payouts, Discord webhooks, Redis multi-server sync, cached leaderboards, offline payments, multi-group rank resolution with optional multiplier stacking, large-transfer confirmations, kill streaks, global/event mob reward multipliers, and a dual-source (DemonZ + Modrinth) update checker — still in one jar with no required dependencies.
+Version `2.4.0` folds all unreleased `2.2.0` and `2.3.0` work into a single release. It includes a batched transaction ledger, shared bank accounts (Vault bank API), a wallet GUI, recurring payouts, Discord-compatible webhooks, optional Redis multi-server sync, mob reward kill streaks and events, offline payments, large-transfer confirmations, multi-group LuckPerms rank resolution, portable balance snapshots, and a dual-source DemonZ + Modrinth update checker.
 
-The build is compiled against the Paper 26.4.1 API (JDK 25) while still emitting Java 17 bytecode, so one jar runs on every supported server from 1.20.4 through all 26.x releases (`26.1`–`26.4.1`) — including servers that are not yet on Java 25.
+Gradle compiles the plugin against the Paper `26.4.1` API with JDK 25 and targets Java 17 bytecode (`options.release = 17`). One jar runs on Java 17, 21, and 25 servers.
 
 ---
 
-## What this version includes
+## Feature Summary & Defaults
 
-| Area | Details |
-|------|---------|
-| Currencies | Money, MobCoins, Gems — each with its own symbol, decimals, and limits |
-| Rank system | LuckPerms multi-group resolution, multipliers with optional stacking, tax rates, perks, and combat-tag bypass per rank |
-| Economy safety | Combat tagging, blocked actions, minimum balance protection, world blacklists |
-| Storage | SQLite by default, plus MySQL with HikariCP and FlatFile migration |
-| Audit & history | Batched transaction ledger, paginated history, supply/tax/audit reports, retention and purge |
-| Banks & wallet | Shared bank accounts (Vault-compatible, stored in the active backend) and a configurable wallet GUI with history/bank screens |
-| Automation | Recurring payouts, Discord-compatible webhooks, Redis multi-server sync |
-| Compatibility | Minecraft 1.20.4 - 26.4.1 (all 26.x) on Bukkit, Spigot, Paper, Purpur, and Folia |
-| Runtime | Java 17+ (Java 25 required by Paper 26.1+) |
+| Area | What It Does | Default State |
+|------|--------------|---------------|
+| Currencies | Money (`$`, 2 decimals, starts at `500.00`), MobCoins (`⛃`, 0 decimals), Gems (`◆`, 0 decimals). Disable any currency to hide its commands. | All three enabled |
+| Storage | `SQLITE` (`data.db`), `MYSQL` (HikariCP, `pool-size: 10`), and `FLATFILE` YAML. Live migration with `/economy migrate <from> <to>`. | `SQLITE` |
+| Transaction Ledger | Batched audit log in `dze_transactions` (SQLite/MySQL) or `transactions.yml` (FlatFile), with `/money history`, supply, tax, and audit reports. | Enabled |
+| Banks & Wallet | Shared accounts stored in `dze_banks` (SQLite/MySQL) or `banks.yml` (FlatFile), exposed to Vault when Vault is installed. Configurable 3-row Wallet GUI. | Banks off, Wallet GUI on |
+| Combat Tag & PvP | Locks economy transfers during combat (15s default, `kill-on-logout: true`). PvP drops take `5%` Money, `2%` MobCoins, `0%` Gems with `$100` minimum protection. | Both enabled |
+| Mob Rewards | `neutral`, `easy`, `hard`, `boss`, and `custom` (MythicMobs internal name lookup, stripped custom names, `SNOW_GOLEM` alias). Kill streaks (`3`/`5`/`10` kills within 10s), global multipliers, and weekend/night/custom events. | Rewards and streaks on, events off |
+| Rank Multipliers | Optional LuckPerms group mapping with `multiplier-stacking` (`highest`, `multiply`, or `add`, capped at `100x`), transfer tax overrides, cooldown reduction, daily limit boost, combat-tag bypass, and interest. | Uses `default` rank without LuckPerms |
+| Transfers | Optional daily limits, cooldowns, offline payments, and in-GUI confirmation threshold (`confirm-threshold`). | Extra limits off |
+| Payouts & Webhooks | Timed player payouts with permission/playtime filters, plus async Discord-compatible transaction webhooks. | Both off |
+| Multi-Server Sync | Optional Redis pub/sub sync using a built-in RESP client (no extra plugin needed). | Off |
+| Messages & Clients | Legacy `&` colors, hex `&#RRGGBB`, MiniMessage tags, `bedrock.strip-hex`, and language overlays (`messages_es.yml` bundled). | `language: en`, MiniMessage on |
+| Update Checker | Queries both `demonz.org` and Modrinth (`source: auto`) and prints colored console notices to join Discord for support. | Enabled (`21600s` interval) |
 
-### Minecraft 26.x readiness
+See the [Version Coverage Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Version-Coverage) for version-detection and compatibility notes.
 
-DZEconomy 2.4.0 is compiled against
-the Paper 26.4.1 API with JDK 25, but the jar still contains Java 17 bytecode. One
-artifact therefore works on Minecraft 1.20.4 through 26.4.1 and on Java 17, 21, or
-25 servers. Version detection understands both `1.x` and the new year-based
-`26.x` scheme.
+---
 
-See [docs/26.4-READINESS.md](docs/26.4-READINESS.md) for the verification details.
+## Quick Setup
+
+1. Download `DZEconomy-2.4.0.jar` from [Modrinth](https://modrinth.com/plugin/dzeconomy) or [GitHub Releases](https://github.com/DemonZ-Development/DZEconomy/releases).
+2. Drop the jar into `plugins/`.
+3. Start or restart the server once to generate configs and `data.db`.
+4. Edit `plugins/DZEconomy/config.yml`, `ranks.yml`, and `mob-rewards.yml`.
+5. Run `/economy reload` to apply changes.
+
+Optional plugins (`softdepend`): [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi), [LuckPerms](https://modrinth.com/plugin/luckperms), and Vault.
 
 ---
 
 ## Commands
 
-### Player commands
-- `/money` — check your balance
-- `/mobcoin` — check MobCoins
-- `/gem` — check Gems
-- `/money send <player> <amount>` — send money (online, or offline when enabled)
-- `/money history [page]` — recent transactions
-- `/money wallet` or `/wallet` — open the wallet GUI
-- `/money top` — money leaderboard
-- `/bank create|deposit|withdraw|list|balance|addmember|removemember|delete` — shared bank accounts
+### Player Commands
+| Command | Aliases | Purpose |
+|---------|---------|---------|
+| `/money`, `/mobcoin`, `/gem` | `/bal`, `/balance`, `/mobcoins`, `/mc`, `/gems` | Check balance, send, request, accept, deny, view top, view history, or open wallet |
+| `/wallet` | `/walletgui` | Open the wallet overview GUI |
+| `/bank` | `/banks` | `create`, `delete`, `list`, `balance`, `deposit`, `withdraw`, `addmember`, `removemember`, `info` |
+| `/economy info` / `/economy credits` | `/econ`, `/dzeconomy`, `/dze` | View plugin details and credits |
 
-### Admin commands
-- `/economy reload` — reload config and feature managers
-- `/economy status` — plugin status and stats
-- `/economy convert <player> <from> <to> <amount>` — convert currencies
-- `/economy migrate <from> <to>` — change storage backend
-- `/economy baltop [currency] [page]` — global leaderboard
-- `/economy history <player> [page]` — player transaction history
-- `/economy supply|tax|audit` — economy reports
-- `/economy purge <days> confirm` — delete old ledger entries
-- `/economy payout [run|status]` — recurring payouts
-- `/economy event <start|stop|list|status> [name]` — mob reward events
-- `/economy restore <snapshot|list>` — restore a portable balances snapshot
-- `/economy backup` — zip backup plus portable snapshot
-- `/money add/remove/set <player> <amount>` — adjust balances
-- `/mobcoin add/remove/set <player> <amount>` — adjust MobCoins
-- `/gem add/remove/set <player> <amount>` — adjust Gems
+### Admin Commands
+- `/economy reload` - Reload configuration and feature managers
+- `/economy status` / `/economy version` - View runtime status and version info
+- `/economy give <player> <amount> [currency]` - Give any currency from console or chat
+- `/economy convert <player> <from> <to> <amount>` - Convert between currencies using configured rates and fees
+- `/economy migrate <from> <to>` - Move data between `sqlite`, `mysql`, and `flatfile`
+- `/economy baltop [currency] [page]` - Global balance leaderboard
+- `/economy history <player> [page]` - Inspect a player's ledger entries
+- `/economy supply` / `/economy tax` / `/economy audit` - Economy supply, tax, and audit reports
+- `/economy purge <days> confirm` - Remove old ledger entries
+- `/economy payout [run|status]` - Trigger or inspect recurring payouts
+- `/economy event <start|stop|list|status> [name]` - Control mob reward multiplier events
+- `/economy backup` / `/economy restore [file|list]` - Write zip + JSON snapshot backups or restore balances live
+- `/economy payall <currency> <amount>` - Pay all online players
+- `/<currency> add|remove|set <player> <amount>` - Adjust a player's balance directly
 
-See the [Commands Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Commands) for the full reference.
+Full reference: [Commands Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Commands) and [Permissions Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Permissions).
 
 ---
 
-## Configuration
-
-A default `config.yml` is created on first startup. Core sections cover currencies, combat tagging, storage backend, ranks, and messages. Optional sections cover the transaction ledger, banks, wallet GUI, payouts, webhooks, leaderboards, Redis sync, Bedrock formatting, and language overlays. Start with the defaults, then enable the features your server actually uses.
-
-Example currency setup:
+## Minimal Configuration Example
 
 ```yaml
-currencies:
-  money:
-    enabled: true
-    symbol: "$"
-    starting-balance: 500.0
-    decimal-places: 2
-    max-balance: -1
-    min-transaction: 0.01
-
-  mobcoin:
-    enabled: true
-    symbol: "⛃"
-    starting-balance: 0
-    decimal-places: 0
-    max-balance: -1
-    min-transaction: 1
-
-  gem:
-    enabled: true
-    symbol: "◆"
-    starting-balance: 0
-    decimal-places: 0
-    max-balance: -1
-    min-transaction: 1
-
 storage:
   type: SQLITE
   sqlite:
@@ -130,14 +101,33 @@ storage:
 auto-save:
   interval: 300
 
+currencies:
+  money:
+    enabled: true
+    symbol: "$"
+    starting-balance: 500.0
+    decimal-places: 2
+    max-balance: -1
+    min-transaction: 0.01
+  mobcoin:
+    enabled: true
+    symbol: "⛃"
+    starting-balance: 0
+    decimal-places: 0
+    max-balance: -1
+    min-transaction: 1
+  gem:
+    enabled: true
+    symbol: "◆"
+    starting-balance: 0
+    decimal-places: 0
+    max-balance: -1
+    min-transaction: 1
+
 combat-tag:
   enabled: true
   duration: 15
   kill-on-logout: true
-  blocked-actions:
-    - send
-    - request
-    - accept
 
 transactions:
   enabled: true
@@ -164,25 +154,13 @@ messages:
   minimessage: true
 ```
 
-See the [Configuration Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Configuration) for every option.
-
----
-
-## Quick setup
-
-1. Download the latest release from [Modrinth](https://modrinth.com/plugin/dzeconomy) or [GitHub Releases](https://github.com/DemonZ-Development/DZEconomy/releases)
-2. Place `DZEconomy-2.4.0.jar` in `plugins/`
-3. Restart once
-4. Edit `plugins/DZEconomy/config.yml`
-5. Run `/economy reload`
+Full config docs: [Configuration Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Configuration).
 
 ---
 
 ## Developer API
 
-Hook into DZEconomy from your own plugins with a clean API.
-
-### Maven
+### Maven (JitPack)
 ```xml
 <repository>
     <id>jitpack</id>
@@ -197,7 +175,7 @@ Hook into DZEconomy from your own plugins with a clean API.
 </dependency>
 ```
 
-### Gradle
+### Gradle (JitPack)
 ```groovy
 repositories {
     maven { url 'https://jitpack.io' }
@@ -208,9 +186,8 @@ dependencies {
 }
 ```
 
-> Note: the project's canonical Maven `groupId` is `org.demonz.dev` (used for direct and Maven Central publication). JitPack serves GitHub builds under `com.github.DemonZ-Development`, which is what the snippets above use.
+> Canonical Maven `groupId` is `org.demonz.dev`. JitPack serves GitHub releases under `com.github.DemonZ-Development`.
 
-### Usage
 ```java
 DZEconomy dzeconomy = (DZEconomy) Bukkit.getPluginManager().getPlugin("DZEconomy");
 DZEconomyAPI economy = dzeconomy.getAPI();
@@ -219,14 +196,13 @@ double balance = economy.getBalance(player.getUniqueId(), CurrencyType.MONEY);
 economy.addCurrency(player.getUniqueId(), CurrencyType.MOBCOIN, 50);
 ```
 
-See the [API Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/API) for the full reference.
+See the [API Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/API) for full methods and events.
 
 ---
 
-## Building from source
+## Building from Source
 
-- JDK 25 (required to compile against the Paper 26.4.1 API)
-- Git
+Requirements: JDK 25 (compiles against Paper `26.4.1`) and Git. Gradle provisions Java 21 automatically for MockBukkit `1.20` tests.
 
 ```bash
 git clone https://github.com/DemonZ-Development/DZEconomy.git
@@ -234,9 +210,13 @@ cd DZEconomy
 ./gradlew build
 ```
 
-The output jar is `build/libs/DZEconomy-2.4.0.jar`. It contains Java 17 bytecode so it
-runs on Java 17+ servers. Tests use MockBukkit 1.20 and run on a Java 21 launcher;
-Gradle provisions the Java 21 toolchain automatically (see `settings.gradle`).
+Output jar: `build/libs/DZEconomy-2.4.0.jar` (Java 17 bytecode).
+
+---
+
+## Sponsored By
+
+[![Nexeu Hosting](https://whodoesntloveavatars.s3.fra.databucket.eu/assets/promo.png)](https://nexeu.zip)
 
 ---
 
@@ -253,8 +233,8 @@ Gradle provisions the Java 21 toolchain automatically (see `settings.gradle`).
 
 ---
 
-DZEconomy v2.4.0 — Made by [DemonZ Development](https://github.com/DemonZ-Development)
+DZEconomy v2.4.0 by [DemonZ Development](https://github.com/DemonZ-Development) (GNU GPLv3)
 
-[⬆ Back to Top](#dzeconomy)
+[Back to Top](#dzeconomy)
 
 </div>

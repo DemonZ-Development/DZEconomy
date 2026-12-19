@@ -1,4 +1,4 @@
-# 📋 Changelog
+# Changelog
 
 All notable changes to DZEconomy will be documented in this file.
 
@@ -124,6 +124,9 @@ including servers not yet on Java 25.
 - `ColorUtil` strips `&#RRGGBB`, `<#RRGGBB>`, and `§x` hex codes when `bedrock.strip-hex`
   is enabled.
 - Removed dead GUI cleanup code that called the removed `InventoryView#getTitle()`.
+- Payout notifications substitute `%symbol%`, ledger migrations ignore duplicate primary keys on SQLite/MySQL, and negative history entries display a leading minus sign.
+- Startup and update-available console notices use color formatting and include the Discord support link (`https://discord.gg/GYsTt96ypf`).
+- Updated contact email in `CODE_OF_CONDUCT.md` and `SECURITY.md` to `demonzdevelopment@gmail.com`.
 
 
 ## [2.1.3] — 2026-08-05
@@ -191,7 +194,7 @@ support was incorrect.
 
 ## [2.0.0] — 2026-05-28
 
-### 🚀 Complete Rewrite
+### Complete Rewrite
 
 DZEconomy v2.0.0 is a ground-up rewrite of the plugin with a modern architecture and dramatically expanded feature set.
 

@@ -1,135 +1,44 @@
-![DZEconomy Banner](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.png)
-
+[![DZEconomy](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.webp)](https://demonz.org)
 # DZEconomy
 
-**Multi-currency economy with ranks, combat tagging, mob rewards, an audit ledger, shared banks, and full Folia support.**
+DZEconomy is a multi-currency economy plugin for Paper, Folia, Purpur, Spigot, and Bukkit servers. It gives you Money, MobCoins, and Gems in one jar with no required dependencies, plus optional banks, ranks, mob rewards, and cross-server sync.
+
+It is:
+
+* **multi-currency** - Money (`$`), MobCoins (`⛃`), and Gems (`◆`) out of the box, each independently configurable or toggleable.
+* **fast** - async database operations, a batched transaction ledger, and cached leaderboards and placeholders.
+* **Folia native** - sets `folia-supported: true`, detects Folia automatically at startup, and routes scheduling through region and entity schedulers.
+* **flexible** - SQLite (default), MySQL with HikariCP, or FlatFile storage, with live migration via `/economy migrate` and portable JSON snapshots.
+* **built for modern servers** - Minecraft `1.20.4` through `26.4.1` in a single Java 17 bytecode jar compiled against the Paper `26.4.1` API.
+* **free and open source** - released under GNU GPLv3 with full source code on GitHub.
+
+### Also Included
+
+* **Economy controls** - payment requests, currency conversion with fees, optional daily limits, cooldowns, offline sends, and large-transfer confirmations.
+* **Combat & PvP** - 15-second combat tagging (`kill-on-logout` configurable), PvP loot drops with minimum balance protection, and world blacklists.
+* **Mob rewards** - category tables (`neutral`, `easy`, `hard`, `boss`, `custom` with MythicMobs support), kill streaks, global multipliers, and events via `/economy event`.
+* **Ledger & banks** - `/money history`, supply/tax/audit reports, and optional shared `/bank` accounts with Vault bank API support (`banks.enabled: false` by default).
+* **Customization & extras** - MiniMessage and hex colors, `messages_es.yml` language overlay, Bedrock hex stripping, `/wallet` GUI, LuckPerms rank multipliers, PlaceholderAPI (`%dz_*%`), recurring payouts, Discord-compatible webhooks, and Redis sync (built-in client).
+
+For full command tables, permissions, and configuration details, see the [Commands Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Commands), [Permissions Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Permissions), and [Configuration Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Configuration).
+
+### Quick Start
+1. Drop `DZEconomy-2.4.0.jar` into your `plugins/` folder (Java `17+` on `1.20.4`, Java `21` on `1.20.5` to `1.21.x`, Java `25` on `26.1+`).
+2. Restart your server once to generate configs and `data.db`.
+3. Players can use `/money`, `/mobcoin`, `/gem`, and `/wallet` right away.
+4. Edit `config.yml`, `ranks.yml`, and `mob-rewards.yml`, then run `/economy reload`.
+
+### Useful Links
+For the latest jars and quick updates, head to [demonz.org](https://demonz.org).
+
+Full setup guides, Folia notes, commands, permissions, and API docs live on the [wiki](https://github.com/DemonZ-Development/DZEconomy/wiki). Check there first when configuring optional features like banks, MySQL, or Redis sync.
+
+Support is available on [Discord](https://discord.gg/GYsTt96ypf). If something is unclear or you need help with setup, that is the fastest place to ask.
+
+If you run into a bug, please [open an issue on GitHub](https://github.com/DemonZ-Development/DZEconomy/issues).
 
 ---
 
-## Why Choose DZEconomy?
+## Sponsored By
 
-DZEconomy is a modern economy plugin built for Paper and Folia servers. Instead of a single currency, you get three fully configurable ones out of the box: Money, MobCoins, and Gems. Each has its own settings, commands, and leaderboard.
-
-### Key Highlights
-
-- **3 Currencies** — Money ($), MobCoins (⛃), Gems (◆), each independently configurable
-- **Rank Multipliers** — LuckPerms integration with per-currency bonuses, cooldown reduction, and interest
-- **Folia Native** — Full region-based scheduling with automatic detection
-- **High Performance** — MySQL connection pooling, async database operations, 5-second placeholder cache
-- **Combat Tagging** — Blocks economy actions during PvP, with an action bar indicator
-- **PvP Loot** — Kill players to take a configurable percentage of their balance
-- **Mob Rewards** — Per-mob drops with kill streak bonuses
-- **Transaction Ledger** — Batched audit log, paginated history, tax/supply reports, retention
-- **Banks & Wallet** — Shared accounts with Vault support and a configurable wallet GUI
-- **Automation** — Recurring payouts, Discord-compatible webhooks, optional Redis sync
-- **Portable Snapshots** — Restore balances live with `/economy restore`
-- **Fully Customizable** — Every message, format, and behavior editable in messages.yml, with MiniMessage and language overlays
-
----
-
-## Folia Support
-
-DZEconomy works on Folia without any configuration:
-
-- Drops into the `plugins/` folder like any other plugin
-- Detects Folia automatically at startup
-- Economy actions stay fast and reliable on Folia's multithreaded model
-- Works on Folia 1.20.4+
-
-No configuration changes needed. It just works.
-
----
-
-## Quick Setup
-
-1. Place `DZEconomy-2.4.0.jar` in `plugins/`
-2. Restart the server
-3. Players can immediately use `/money`, `/mobcoin`, `/gem`
-4. Customize `config.yml`, `ranks.yml`, `mob-rewards.yml`
-5. `/economy reload` to apply changes
-
----
-
-## Commands
-
-### Currency Commands (`/money`, `/mobcoin`, `/gem`)
-
-| Command | Description | Permission |
-|---------|-------------|------------|
-| `/<currency>` | Check balance | `dzeconomy.<currency>.balance` |
-| `/<currency> send <player> <amount>` | Send currency | `dzeconomy.<currency>.send` |
-| `/<currency> request <player> <amount>` | Request currency | `dzeconomy.<currency>.request` |
-| `/<currency> accept <player>` | Accept request | `dzeconomy.<currency>.accept` |
-| `/<currency> deny <player>` | Deny request | `dzeconomy.<currency>.deny` |
-| `/<currency> top [page]` | Leaderboard | `dzeconomy.<currency>.top` |
-| `/<currency> history [player] [page]` | Transaction history | `dzeconomy.<currency>.history` |
-| `/<currency> wallet` | Open the wallet GUI | `dzeconomy.wallet` or `dzeconomy.<currency>.wallet` |
-| `/<currency> add <player> <amount>` | Add currency | `dzeconomy.<currency>.add` |
-| `/<currency> remove <player> <amount>` | Remove currency | `dzeconomy.<currency>.remove` |
-| `/<currency> set <player> <amount>` | Set balance | `dzeconomy.<currency>.set` |
-
-### Admin Commands (`/economy`)
-
-| Command | Description | Permission |
-|---------|-------------|------------|
-| `/economy info` | Plugin info | `dzeconomy.economy.info` |
-| `/economy reload` | Reload config | `dzeconomy.admin.reload` |
-| `/economy status` | Plugin status | `dzeconomy.admin.status` |
-| `/economy convert <player> <from> <to> <amount>` | Convert currency | `dzeconomy.admin.convert` |
-| `/economy give <player> <amount> [currency]` | Give currency | `dzeconomy.admin` |
-| `/economy migrate <from> <to>` | Migrate storage | `dzeconomy.admin.migrate` |
-| `/economy baltop [currency] [page]` | Global leaderboard | `dzeconomy.admin.baltop` |
-| `/economy history <player> [page]` | Player history | `dzeconomy.admin.history` |
-| `/economy supply` | Supply report | `dzeconomy.admin.supply` |
-| `/economy tax` | Tax report | `dzeconomy.admin.tax` |
-| `/economy audit` | Admin audit | `dzeconomy.admin.audit` |
-| `/economy purge <days> confirm` | Purge old ledger rows | `dzeconomy.admin.purge` |
-| `/economy payout [run\|status]` | Recurring payouts | `dzeconomy.admin.payout` |
-| `/economy event <start\|stop\|list\|status> [name]` | Mob reward events | `dzeconomy.admin.event` |
-| `/economy restore [file\|list]` | Restore balances snapshot | `dzeconomy.admin.restore` |
-| `/economy payall <currency> <amount>` | Pay all players | `dzeconomy.admin.payall` |
-| `/economy backup` | Create backup | `dzeconomy.admin.backup` |
-
-### Bank Commands (`/bank`)
-
-| Command | Description | Permission |
-|---------|-------------|------------|
-| `/bank create <name>` | Create a bank | `dzeconomy.bank.create` |
-| `/bank delete <name>` | Delete a bank | `dzeconomy.bank.delete` |
-| `/bank list` | List your banks | `dzeconomy.bank` |
-| `/bank balance <name>` | Bank balance | `dzeconomy.bank` |
-| `/bank deposit <name> <amount>` | Deposit | `dzeconomy.bank.deposit` |
-| `/bank withdraw <name> <amount>` | Withdraw | `dzeconomy.bank.withdraw` |
-| `/bank info <name>` | Bank details | `dzeconomy.bank` |
-| `/wallet` | Open the wallet GUI | `dzeconomy.wallet` |
-
----
-
-## Performance
-
-All database operations run asynchronously and never block the tick loop. On Folia, nothing runs on a central main thread, and balance changes for different players never slow each other down.
-
----
-
-## Compatibility
-
-| Software | Versions | Java |
-|----------|----------|------|
-| Paper | 1.20.4 - 26.4.1 | 17+ |
-| Folia | 1.20.4 - 26.4.1 | 17+ |
-| Spigot | 1.20.4 - 26.4.1 | 17+ |
-| Purpur | 1.20.4 - 26.4.1 | 17+ |
-| Bukkit | 1.20.4 - 26.4.1 | 17+ |
-
----
-
-## Links
-
-- **Wiki:** [GitHub Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki)
-- **Discord:** [discord.com/invite/GYsTt96ypf](https://discord.com/invite/GYsTt96ypf)
-- **GitHub:** [github.com/DemonZ-Development/DZEconomy](https://github.com/DemonZ-Development/DZEconomy)
-- **Website:** [demonz.org](https://demonz.org)
-
----
-
-*DZEconomy v2.4.0 — Made by DemonZ Development*
+[![Nexeu Hosting](https://whodoesntloveavatars.s3.fra.databucket.eu/assets/promo.png)](https://nexeu.zip)

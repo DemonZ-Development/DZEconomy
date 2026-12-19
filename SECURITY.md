@@ -1,17 +1,17 @@
-# 🔒 Security Policy
+# Security Policy
 
 ## Supported Versions
 
 | Version | Supported |
 |---------|-----------|
-| 2.4.x   | ✅ Active support |
-| < 2.4   | ❌ End of life |
+| 2.4.x   | Active support |
+| < 2.4   | End of life |
 
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability in DZEconomy, please report it responsibly.
 
-**⚠️ Do NOT open a public GitHub issue for security vulnerabilities.**
+**Do NOT open a public GitHub issue for security vulnerabilities.**
 
 ### How to Report
 
@@ -47,4 +47,4 @@ Security issues in the following areas are in scope:
 
 ---
 
-Thank you for helping keep DZEconomy and its users safe! 🙏
+Thank you for helping keep DZEconomy and its users safe!

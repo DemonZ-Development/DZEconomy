@@ -1,4 +1,4 @@
-![DZEconomy Banner](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.png)
+![DZEconomy Banner](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.webp)
 
 # Version Coverage
 
@@ -92,7 +92,7 @@ startup. See [Folia Support](Folia-Support.md).
 
 ### Purpur
 
-Same coverage as Bukkit, from 1.20.4 through 26.4.
+Same coverage as Bukkit, from 1.20.4 through 26.4.1.
 
 ---
 
@@ -102,7 +102,7 @@ DZEconomy declares `api-version: '1.20'` in `plugin.yml`:
 
 - Loads on Minecraft 1.20 and newer servers, including 26.x
 - Newer server versions keep backward compatibility with this API version
-- `api-version` is intentionally not set to `26.4`; doing so would prevent the
+- `api-version` is intentionally not set to `26.4.1`; doing so would prevent the
   same jar from loading on 1.20.4 – 1.21.x servers
 
 | Feature | Details |
@@ -118,11 +118,12 @@ DZEconomy declares `api-version: '1.20'` in `plugin.yml`:
 
 | Software | Version | Java | Storage | Status |
 |----------|---------|------|---------|--------|
-| Paper API (compile) | 26.4.1 build 74 (alpha) | 25 | — | Pass |
-| Paper (runtime) | 26.4 | 25 | SQLite | Pass (E2E) |
-| Paper (runtime) | 1.20.4 build 499 | 21 | SQLite | Pass (2.4.0 smoke) |
-| Paper console commands | 26.4 build 67 | 25 | SQLite | Pass (version, status; clean enable/disable) |
-| MockBukkit | 1.20 | 21 | SQLite | Pass |
+| Paper API (compile) | 26.4.1 build 74 (alpha) | 25 | - | Pass |
+| Paper (runtime, E2E) | 26.4.1 build 74 | 25 | SQLite | Pass (55/55 checks, clean logs) |
+| Paper (runtime, E2E) | 26.4 build 71 | 25 | SQLite | Pass (55/55 checks, clean logs) |
+| Folia (runtime, E2E) | 26.3 build 31 (latest published) | 25 | SQLite | Pass (55/55 checks, clean logs) |
+| Paper (runtime, smoke) | 1.20.4 build 499 | 21 | SQLite | Pass (2.4.0 smoke) |
+| Automated test suite | MockBukkit 1.20 | 21 | SQLite | Pass (205/205) |
 | Paper | 1.20.4 | 21 | SQLite | Pass |
 | Paper | 1.20.4 | 21 | MySQL | Pass |
 | Paper | 1.21.4 | 21 | SQLite | Pass |

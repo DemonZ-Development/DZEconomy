@@ -1,10 +1,10 @@
-# 🤝 Contributing to DZEconomy
+# Contributing to DZEconomy
 
 Thank you for your interest in contributing to DZEconomy! This document provides guidelines and information about contributing.
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Code of Conduct](#code-of-conduct)
 - [How Can I Contribute?](#how-can-i-contribute)
@@ -16,15 +16,15 @@ Thank you for your interest in contributing to DZEconomy! This document provides
 
 ---
 
-## 📜 Code of Conduct
+## Code of Conduct
 
 This project and everyone participating in it is governed by our [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code.
 
 ---
 
-## 💡 How Can I Contribute?
+## How Can I Contribute?
 
-### 🐛 Reporting Bugs
+### Reporting Bugs
 
 Found a bug? Please [open an issue](https://github.com/DemonZ-Development/DZEconomy/issues/new?template=bug_report.yml) with:
 
@@ -34,7 +34,7 @@ Found a bug? Please [open an issue](https://github.com/DemonZ-Development/DZEcon
 - Expected vs. actual behavior
 - Relevant console logs / stack traces
 
-### ✨ Suggesting Features
+### Suggesting Features
 
 Have an idea? [Open a feature request](https://github.com/DemonZ-Development/DZEconomy/issues/new?template=feature_request.yml) with:
 
@@ -42,7 +42,7 @@ Have an idea? [Open a feature request](https://github.com/DemonZ-Development/DZE
 - Why it would be useful
 - Any implementation ideas (optional)
 
-### 🔧 Code Contributions
+### Code Contributions
 
 1. **Fork** the repository
 2. **Create** a feature branch: `git checkout -b feature/my-feature`
@@ -52,7 +52,7 @@ Have an idea? [Open a feature request](https://github.com/DemonZ-Development/DZE
 
 ---
 
-## 🛠️ Development Setup
+## Development Setup
 
 ### Prerequisites
 
@@ -114,7 +114,7 @@ DZEconomy/
 
 ---
 
-## 📝 Coding Guidelines
+## Coding Guidelines
 
 ### Style
 
@@ -143,7 +143,7 @@ DZEconomy/
 
 ---
 
-## 📬 Submitting Changes
+## Submitting Changes
 
 ### Pull Request Process
 
@@ -162,12 +162,12 @@ DZEconomy/
 
 ---
 
-## 📜 License
+## License
 
 By contributing to DZEconomy, you agree that your contributions will be licensed under the [GNU General Public License v3.0](LICENSE).
 
 ---
 
 <p align="center">
-  Thank you for helping make DZEconomy better! ❤️
+  Thank you for helping make DZEconomy better!
 </p>

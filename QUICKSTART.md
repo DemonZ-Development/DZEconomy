@@ -1,36 +1,46 @@
-# Quick Start Guide - DZEconomy
+[![DZEconomy](https://raw.githubusercontent.com/DemonZ-Development/DZEconomy/main/assets/bannerv2-release.webp)](https://demonz.org)
 
-Welcome to DZEconomy! This guide will help you get started quickly.
+# DZEconomy Quick Start
 
----
-
-## 📦 Step 1: Installation
-
-1. **Download** the latest DZEconomy JAR file
-2. **Stop** your server
-3. **Install dependencies**:
-   - Download [LuckPerms](https://luckperms.net/) (Optional but recommended)
-   - Download [PlaceholderAPI](https://www.spigotmc.org/resources/6245/) (Optional but recommended)
-4. **Place** all JARs in your `plugins` folder
-5. **Start** your server
+This guide walks through installing DZEconomy `2.4.0`, configuring the core files, and checking common setups.
 
 ---
 
-## ⚙️ Step 2: Basic Configuration
+## 1. Install
 
-After first startup, configure these files in `plugins/DZEconomy/`:
+1. Download `DZEconomy-2.4.0.jar` from [demonz.org](https://demonz.org) or [GitHub Releases](https://github.com/DemonZ-Development/DZEconomy/releases).
+2. Stop the server.
+3. Optional: add [LuckPerms](https://luckperms.net/), [PlaceholderAPI](https://www.spigotmc.org/resources/6245/), or Vault.
+4. Put the jars in `plugins/` and start the server once.
 
-### **config.yml**
-Set your preferred storage type:
+Java notes:
+- Minecraft `1.20.4`: Java `17+`
+- Minecraft `1.20.5` to `1.21.x`: Java `21`
+- Minecraft `26.1` to `26.4.1`: Java `25`
+
+Folia is detected automatically (`folia-supported: true`).
+
+---
+
+## 2. Core Configuration
+
+After first boot, edit the generated files in `plugins/DZEconomy/`.
+
+### `config.yml`
+
+SQLite is the default backend (`data.db`). Switch to `MYSQL` for networks or `FLATFILE` for YAML storage:
+
 ```yaml
 storage:
-  type: SQLITE  # SQLITE or MYSQL
+  type: SQLITE
+  sqlite:
+    file: data.db
 ```
-The FlatFile backend (`transactions.yml`, player data files) is also available for
-small servers and migrations; see the Storage wiki page.
 
-### **ranks.yml**
-Create your custom ranks to match your LuckPerms groups (top-level keys):
+### `ranks.yml`
+
+Top-level keys match LuckPerms group names (case-insensitive). Players without LuckPerms use `default`.
+
 ```yaml
 member:
   display-name: "&7Member"
@@ -58,82 +68,76 @@ vip:
       transfer-tax: 0.02
 ```
 
-**Important:** Make sure rank names in `ranks.yml` match your LuckPerms group names!
+Use `multiplier-stacking` (`highest`, `multiply`, or `add`, capped at `100x`) when a player belongs to multiple groups.
 
 ---
 
-## 🎮 Step 3: Test Basic Commands
+## 3. Smoke-Test Commands
 
-Try these commands in-game:
+Run these in-game to confirm everything responds:
 
+```text
+/money balance
+/money send Steve 100
+/money history
+/money wallet
+/mobcoin balance
+/gem balance
+/bank create vault
+/economy event list
+/economy convert Steve money gem 100
 ```
-/money balance           - Check your balance
-/money send Steve 1000   - Send $1000 to Steve
-/money history           - View recent transactions
-/money wallet            - Open the wallet GUI
-/mobcoin balance         - Check MobCoins
-/gem balance            - Check Gems
-/bank create vault       - Create a shared bank (enable banks first)
-/economy convert Steve money gem 10000  - Convert currencies for a player
-```
+
+Note: `/bank` commands require `banks.enabled: true` in `config.yml`.
 
 ---
 
-## 🔑 Step 4: Set Up Permissions
+## 4. Permissions
 
-### **For Regular Players:**
-Currency balance, send, request, accept, deny, and top permissions default to `true`; no extra permission grant is needed.
+Basic player permissions (`balance`, `send`, `request`, `accept`, `deny`, `top`, `history`, `wallet`) default to `true`. Admin nodes sit under `dzeconomy.admin` (default `op`).
 
-### **For VIP/Donor Ranks:**
-Grant all currency permissions:
-```
-dzeconomy.money.*
-dzeconomy.mobcoin.*
-dzeconomy.gem.*
-dzeconomy.admin.convert
-```
+Example LuckPerms grants:
 
-### **For Staff:**
-Grant admin permissions:
-```
-dzeconomy.admin.*
-```
-
-Example LuckPerms commands:
-```
+```text
 /lp group default permission set dzeconomy.money.balance true
-/lp group default permission set dzeconomy.money.* true
-/lp group admin permission set dzeconomy.admin.* true
+/lp group vip permission set dzeconomy.admin.convert true
+/lp group admin permission set dzeconomy.admin true
 ```
+
+See the [Permissions Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki/Permissions) for the full node list.
 
 ---
 
-## 🎯 Step 5: Customize Your Economy
+## 5. Common Tweaks
 
-### **Adjust Starting Balances**
-In `config.yml`:
+### Starting Balances (Example Override)
+
+Defaults are `500.00` Money, `0` MobCoins, and `0` Gems. Override them under `currencies` in `config.yml`:
+
 ```yaml
 currencies:
   money:
-    starting-balance: 50000.00  # New players get $50,000
+    starting-balance: 5000.00
   mobcoin:
-    starting-balance: 500.00    # New players get 500 MC
+    starting-balance: 100
   gem:
-    starting-balance: 5.00      # New players get 5 Gems
+    starting-balance: 5
 ```
 
-### **Configure Exchange Rates**
-In `config.yml`:
+### Exchange Rates
+
 ```yaml
 conversion:
+  fee-percent: 5.0
   rates:
-    gem-to-mobcoin: 100.0      # 1 Gem = 100 MobCoins
-    gem-to-money: 10000.0      # 1 Gem = $10,000
-    mobcoin-to-money: 100.0    # 1 MobCoin = $100
+    money-to-mobcoin: 10.0
+    money-to-gem: 100.0
+    mobcoin-to-money: 0.1
+    gem-to-money: 0.01
 ```
 
-### **Enable/Disable PVP Transfers**
-In `config.yml`:
+### PvP Loss
+
 ```yaml
 pvp:
   enabled: true
@@ -141,52 +145,35 @@ pvp:
     money: 5.0
     mobcoin: 2.0
     gem: 0.0
+  minimum-balance:
+    money: 100.0
 ```
 
 ---
 
-## 💡 Step 6: Optional Enhancements
+## 6. Optional Features
 
-### **PlaceholderAPI Setup**
-If you installed PlaceholderAPI, use these placeholders in other plugins:
+- **PlaceholderAPI**: Registers under `%dz_*%` with a 5-second cache (`%dz_money%`, `%dz_money_short%`, `%dz_mobcoin%`, `%dz_gem%`, `%dz_networth%`, `%dz_bank_balance%`, `%dz_bank_count%`, `%dz_transactions%`, `%dz_rank%`, `%dz_top_money_1%`, `%dz_money_position%`).
+- **Transaction ledger**: Enabled by default (`dze_transactions` on SQLite/MySQL, `transactions.yml` on FlatFile). Staff reports: `/economy supply`, `/economy tax`, `/economy audit`, `/economy purge`.
+- **Shared banks**: Off by default (`banks.enabled: false`). Stored in `dze_banks` on SQLite/MySQL or `banks.yml` on FlatFile; exposed to Vault when Vault is installed.
+- **Payouts, webhooks, Redis sync**: All off by default (`payouts.enabled`, `webhooks.enabled`, `sync.enabled`).
+- **Mob rewards & events**: Configured in `mob-rewards.yml`. Kill streaks (`3`/`5`/`10` kills in 10s) and `global-multipliers` are on; `events` (`weekend`, `night`, `custom-events`) start off and toggle via `/economy event <start|stop|list|status> [name]`.
+- **Backups & snapshots**: `/economy backup` writes a zip archive plus a JSON balance snapshot. Restore live with `/economy restore list` then `/economy restore <file>`.
+- **Messages & overlays**: Edit `messages.yml`, use `&` codes, `&#RRGGBB` hex, or MiniMessage tags. Set `language: es` to use the bundled `messages_es.yml` example, or enable `bedrock.strip-hex` for Bedrock clients.
 
-- `%dz_money%` - Player's Money balance
-- `%dz_money_short%` - Compact Money balance (1.5K)
-- `%dz_mobcoin%` - Player's MobCoins
-- `%dz_gem%` - Player's Gems
-- `%dz_networth%` - Combined net worth
-- `%dz_bank_balance%` - Total bank balance
-- `%dz_bank_count%` - Number of banks you belong to
-- `%dz_transactions%` - Transaction count
-- `%dz_rank%` - Player's rank name
-- `%dz_top_money_1%` - Leaderboard value; add `_name` or `_short`
-- `%dz_money_position%` - Your Money leaderboard position
-
-### **Transaction History**
-History is on by default. Tune it under `transactions` in `config.yml`, and use
-`/economy tax`, `/economy supply`, and `/economy audit` for reports.
-
-### **Banks and Wallet**
-Enable shared accounts and the GUI:
 ```yaml
 banks:
   enabled: true
   currency: money
 
-wallet:
-  enabled: true
-```
-
-### **Payouts, Webhooks, and Sync**
-```yaml
 payouts:
-  enabled: true
+  enabled: false
   interval-minutes: 60
   amount: 100
 
 webhooks:
   enabled: false
-  url: "https://discord.com/api/webhooks/..."
+  url: "https://discord.com/api/webhooks/YOUR_WEBHOOK"
 
 sync:
   enabled: false
@@ -195,34 +182,21 @@ sync:
     port: 6379
 ```
 
-### **Backups and Restore**
-`/economy backup` writes a full zip plus a portable JSON balance snapshot.
-Restore one live with `/economy restore list` then
-`/economy restore economy_<timestamp>.json`.
-
-### **Customize Messages**
-Edit `messages.yml` to change all messages, colors, and formats. Set
-`language: es` to load the bundled `messages_es.yml` example, or create your own
-`messages_<code>.yml` overlay. MiniMessage tags are supported when Adventure is
-present.
-
-### **Adjust Mob Rewards**
-Edit `mob-rewards.yml` to change which mobs give rewards and how much.
-
 ---
 
-## 🔄 Step 7: Reload Configuration
+## 7. Reload
 
-After making changes, reload the plugin:
-```
+Apply config edits without restarting:
+
+```text
 /economy reload
 ```
 
 ---
 
-## 📊 Common Configurations
+## 8. Economy Presets
 
-### **High-Economy Server (Inflated)**
+### High-Value Economy
 ```yaml
 currencies:
   money:
@@ -233,7 +207,7 @@ conversion:
     mobcoin-to-money: 1000.0
 ```
 
-### **Low-Economy Server (Deflated)**
+### Low-Value Economy
 ```yaml
 currencies:
   money:
@@ -244,7 +218,7 @@ conversion:
     mobcoin-to-money: 10.0
 ```
 
-### **Competitive Server (Harsh)**
+### Competitive PvP
 ```yaml
 default:
   currencies:
@@ -256,12 +230,12 @@ default:
 pvp:
   enabled: true
   loss-percent:
-    money: 25.0  # Lose 25% of Money on PVP death
+    money: 25.0
   minimum-balance:
     money: 100.0
 ```
 
-### **Casual Server (Friendly)**
+### Casual Server
 ```yaml
 default:
   currencies:
@@ -270,16 +244,14 @@ default:
   perks:
     increased-daily-limit: false
 pvp:
-  enabled: false  # Keep currency on death
+  enabled: false
 ```
 
 ---
 
-## 🛠️ Advanced: MySQL Setup
+## 9. MySQL Setup
 
-For large servers or networks, use MySQL:
-
-1. **Create Database:**
+1. Create the database and user:
 ```sql
 CREATE DATABASE dzeconomy;
 CREATE USER 'dzeconomy'@'localhost' IDENTIFIED BY 'yourpassword';
@@ -287,7 +259,7 @@ GRANT ALL PRIVILEGES ON dzeconomy.* TO 'dzeconomy'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-2. **Configure in config.yml:**
+2. Update `config.yml`:
 ```yaml
 storage:
   type: MYSQL
@@ -297,45 +269,32 @@ storage:
     database: "dzeconomy"
     username: "dzeconomy"
     password: "yourpassword"
+    use-ssl: false
+    pool-size: 10
 ```
 
-3. **Restart server** - Tables will be created automatically
+3. Restart the server or run `/economy migrate sqlite mysql` from an existing SQLite setup.
 
 ---
 
-## ❓ Troubleshooting
+## Troubleshooting
 
-### **Players can't send currency**
-- Check they have the `dzeconomy.money.send` permission
-- Check they haven't hit their daily limit
-- Check they're not on cooldown
-- Check they have enough balance + tax
-
-### **Ranks not working**
-- Ensure rank names in `ranks.yml` match LuckPerms groups exactly (case-sensitive)
-- Run `/economy reload` after changing ranks.yml
-- Check LuckPerms with `/lp user <player> info`
-
-### **Mob rewards not working**
-- Check `mob-rewards.yml` has the mob listed
-- Ensure player killed the mob (not environment)
-- Check if mob category is enabled
-
-### **Request GUI not opening**
-- Payment requests are accepted/denied with `/money accept <player>` and `/money deny <player>`
-- GUI-based request handling was removed in 2.1.3; use the commands instead
-- Confirm the requesting player is online and has not already timed out
+- **Players cannot send currency**: Check `dzeconomy.money.send`, daily limit, cooldown, combat tag, and balance plus tax.
+- **Ranks not applying**: Confirm LuckPerms is enabled, group keys match `ranks.yml`, and run `/economy reload`.
+- **Mob rewards not paying**: Confirm the mob exists in `mob-rewards.yml`, the kill came from a player (or adjust `require-player-kill`), and check spawner/spawn-egg filters and world lists.
+- **Payment requests**: Accept or deny via `/money accept <player>` and `/money deny <player>`.
 
 ---
 
-## 📚 Need More Help?
+## Links
 
-- Read the full **README.md** for detailed documentation
-- Check **API_EXAMPLE.java** if you're a developer
-- Contact: DemonZ Development
-- Website: [demonz.org](https://demonz.org)
-- GitHub: [github.com/DemonZ-Development/DZEconomy](https://github.com/DemonZ-Development/DZEconomy)
+- **Website**: [demonz.org](https://demonz.org)
+- **Wiki**: [github.com/DemonZ-Development/DZEconomy/wiki](https://github.com/DemonZ-Development/DZEconomy/wiki)
+- **Discord**: [discord.gg/GYsTt96ypf](https://discord.gg/GYsTt96ypf)
+- **GitHub**: [github.com/DemonZ-Development/DZEconomy](https://github.com/DemonZ-Development/DZEconomy)
 
 ---
 
-**Enjoy DZEconomy! 🚀**
+## Sponsored By
+
+[![Nexeu Hosting](https://whodoesntloveavatars.s3.fra.databucket.eu/assets/promo.png)](https://nexeu.zip)
