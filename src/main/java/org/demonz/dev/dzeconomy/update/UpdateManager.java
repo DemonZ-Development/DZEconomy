@@ -2,9 +2,11 @@ package org.demonz.dev.dzeconomy.update;
 
 import org.demonz.dev.dzeconomy.DZEconomy;
 import org.demonz.dev.dzeconomy.adapter.FeatureAdapter;
+import org.demonz.dev.dzeconomy.util.ColorUtil;
 import org.demonz.dev.dzeconomy.util.FoliaAdapter;
 import org.demonz.dev.dzeconomy.util.MinecraftVersion;
 import org.bukkit.Bukkit;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 
@@ -109,6 +111,8 @@ public class UpdateManager {
         return version != null ? version.getDisplayVersion() : "";
     }
 
+    private static final String DISCORD_INVITE = "https://discord.gg/GYsTt96ypf";
+
     private void notifyAdmins() {
         if (!plugin.isEnabled() || latestCandidate == null) return;
 
@@ -117,21 +121,40 @@ public class UpdateManager {
             downloadUrl = "https://modrinth.com/plugin/dzeconomy/versions";
         }
 
-        String msg = "\u00a7a[DZEconomy] \u00a7eA new version is available! \u00a7fv" + latestCandidate.getVersionNumber();
-        String msg2 = "\u00a7a[DZEconomy] \u00a77Download: \u00a7b" + downloadUrl;
+        String currentVersion = plugin.getDescription().getVersion();
+        String newVersion = latestCandidate.getVersionNumber();
+        String source = latestCandidate.getSource();
+
+        String msg = ColorUtil.translate("&a[DZEconomy] &eA new version is available! &7v"
+                + currentVersion + " &8-> &fv" + newVersion + " &8(&b" + source + "&8)");
+        String msg2 = ColorUtil.translate("&a[DZEconomy] &7Download: &b" + downloadUrl);
+        String msg3 = ColorUtil.translate("&a[DZEconomy] &7Support & bug reports: &9" + DISCORD_INVITE);
 
         for (Player player : FeatureAdapter.get().getOnlinePlayers()) {
             if (player.isOp() || player.hasPermission("dzeconomy.admin.update")) {
                 FoliaAdapter.runAtEntity(plugin, player, () -> {
                     player.sendMessage(msg);
                     player.sendMessage(msg2);
+                    player.sendMessage(msg3);
                 });
             }
         }
 
-        plugin.getLogger().info("A new version is available: v" + latestCandidate.getVersionNumber()
-                + " (via " + latestCandidate.getSource() + ")");
-        plugin.getLogger().info("Download at: " + downloadUrl);
+        ConsoleCommandSender console = Bukkit.getConsoleSender();
+        if (console != null) {
+            console.sendMessage(ColorUtil.translate("&8&l&m----------------------------------------"));
+            console.sendMessage(ColorUtil.translate("&6&l  DZEconomy &eUpdate Available!"));
+            console.sendMessage(ColorUtil.translate("  &7Installed&8: &cv" + currentVersion
+                    + " &8-> &7Latest&8: &av" + newVersion + " &8(&b" + source + "&8)"));
+            console.sendMessage(ColorUtil.translate("  &7Download&8: &b" + downloadUrl));
+            console.sendMessage(ColorUtil.translate("  &7Need help or found a bug? Join our Discord&8: &9" + DISCORD_INVITE));
+            console.sendMessage(ColorUtil.translate("&8&l&m----------------------------------------"));
+        } else {
+            plugin.getLogger().info("A new version is available: v" + newVersion
+                    + " (via " + source + ")");
+            plugin.getLogger().info("Download at: " + downloadUrl);
+            plugin.getLogger().info("Join our Discord for support and bug reports: " + DISCORD_INVITE);
+        }
     }
 
     public boolean isUpdateAvailable() {

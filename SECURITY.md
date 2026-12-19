@@ -15,7 +15,7 @@ If you discover a security vulnerability in DZEconomy, please report it responsi
 
 ### How to Report
 
-1. **Email**: Send a detailed report to **security@demonz.org**
+1. **Email**: Send a detailed report to **demonzdevelopment@gmail.com**
 2. **Include**:
    - Description of the vulnerability
    - Steps to reproduce

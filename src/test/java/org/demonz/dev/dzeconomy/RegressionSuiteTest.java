@@ -284,6 +284,32 @@ class RegressionSuiteTest {
     }
 
     @Test
+    @DisplayName("UpdateManager notifies console with colored message and Discord invite")
+    void updateManagerColoredConsoleNotification() throws Exception {
+        org.demonz.dev.dzeconomy.update.UpdateManager manager = plugin.getUpdateManager();
+        java.lang.reflect.Field field = manager.getClass().getDeclaredField("latestCandidate");
+        field.setAccessible(true);
+        field.set(manager, new org.demonz.dev.dzeconomy.update.UpdateCandidate(
+                "2.5.0", "demonz", "https://demonz.org/api/projects/download/dzeconomy", "release"));
+
+        java.lang.reflect.Method notify = manager.getClass().getDeclaredMethod("notifyAdmins");
+        notify.setAccessible(true);
+        notify.invoke(manager);
+
+        be.seeseemelk.mockbukkit.command.ConsoleCommandSenderMock console =
+                (be.seeseemelk.mockbukkit.command.ConsoleCommandSenderMock) server.getConsoleSender();
+        StringBuilder output = new StringBuilder();
+        String line;
+        while ((line = console.nextMessage()) != null) {
+            output.append(line).append('\n');
+        }
+        String joined = output.toString();
+        assertThat(joined).contains("2.5.0");
+        assertThat(joined).contains("https://discord.gg/GYsTt96ypf");
+        assertThat(joined).contains("\u00a7");
+    }
+
+    @Test
     @DisplayName("VaultEconomyBridge.has does not materialize unknown accounts")
     void vaultHasDoesNotCreateAccount() {
         VaultEconomyBridge bridge = new VaultEconomyBridge(plugin);

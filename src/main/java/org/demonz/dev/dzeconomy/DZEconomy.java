@@ -125,7 +125,19 @@ public class DZEconomy extends JavaPlugin {
         MinecraftVersion serverVersion = MinecraftVersion.detect();
         String platform = FoliaAdapter.isFolia() ? "Folia" : Bukkit.getName();
         String versionText = serverVersion != null ? serverVersion.getDisplayVersion() : Bukkit.getVersion();
-        getLogger().info("DZEconomy v" + getDescription().getVersion() + " enabled on " + platform + " " + versionText);
+        String startupMsg = org.demonz.dev.dzeconomy.util.ColorUtil.translate(
+                "&6[DZEconomy] &av" + getDescription().getVersion() + " &7enabled on &b"
+                        + platform + " " + versionText);
+        String supportMsg = org.demonz.dev.dzeconomy.util.ColorUtil.translate(
+                "&6[DZEconomy] &7For support, updates, and bug reports, join our Discord&8: &9https://discord.gg/GYsTt96ypf");
+        org.bukkit.command.ConsoleCommandSender console = Bukkit.getConsoleSender();
+        if (console != null) {
+            console.sendMessage(startupMsg);
+            console.sendMessage(supportMsg);
+        } else {
+            getLogger().info("DZEconomy v" + getDescription().getVersion() + " enabled on " + platform + " " + versionText);
+            getLogger().info("For support, updates, and bug reports, join our Discord: https://discord.gg/GYsTt96ypf");
+        }
 
         if (serverVersion != null && serverVersion.isYearBased()) {
             getLogger().info("Year-based Minecraft versioning detected (26.x+); modern code paths are active.");
