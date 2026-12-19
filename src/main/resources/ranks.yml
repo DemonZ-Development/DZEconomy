@@ -201,7 +201,7 @@ premium:
 #     - "dzeconomy.mythic.particle"
 #
 # ┌────────────────────────────────────────────────────────────┐
-# │  IMPORTANT: The rank key MUST match the LuckPerms group    │
-# │  name EXACTLY (case-sensitive).                            │
+# │  NOTE: Rank keys are matched case-insensitively against    │
+# │  LuckPerms group names.                                    │
 # └────────────────────────────────────────────────────────────┘
 

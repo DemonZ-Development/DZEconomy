@@ -97,7 +97,7 @@ public class BankCommand implements TabExecutor {
         if (result == BankManager.Result.SUCCESS) {
             MessagesUtil.sendMessage(sender, "bank.created", "%bank%", args[1]);
         } else {
-            sendResult(sender, result);
+            sendResult(sender, result, args[1]);
         }
     }
 
@@ -115,24 +115,23 @@ public class BankCommand implements TabExecutor {
             MessagesUtil.sendMessage(sender, "bank.usage-delete");
             return;
         }
-        Bank bank = plugin.getBankManager().getBank(args[1]);
-        double payout = bank != null ? bank.getBalance() : 0;
-        BankManager.Result result = plugin.getBankManager().deleteBank(args[1], player.getUniqueId(), admin);
-        if (result == BankManager.Result.SUCCESS) {
-            if (payout > 0) {
-                plugin.getCurrencyManager().addBalance(player.getUniqueId(), plugin.getBankManager().getCurrency(),
-                        payout, org.demonz.dev.dzeconomy.transaction.TransactionType.BANK_WITHDRAW);
-            }
+        BankManager.DeleteResult deleteResult = plugin.getBankManager().deleteBankAndRefund(args[1], player.getUniqueId(), admin);
+        if (deleteResult.result() == BankManager.Result.SUCCESS) {
             MessagesUtil.sendMessage(sender, "bank.deleted", "%bank%", args[1],
-                    "%amount%", format(payout), "%symbol%", symbol());
+                    "%amount%", format(deleteResult.refundedBalance()), "%symbol%", symbol());
         } else {
-            sendResult(sender, result);
+            sendResult(sender, deleteResult.result(), args[1]);
         }
     }
 
     private void handleBalance(CommandSender sender, String[] args) {
-        if (!(sender instanceof Player)) {
+        if (!(sender instanceof Player player)) {
             MessagesUtil.sendMessage(sender, "player-only");
+            return;
+        }
+        boolean admin = player.hasPermission("dzeconomy.bank.admin");
+        if (!player.hasPermission("dzeconomy.bank") && !admin) {
+            MessagesUtil.sendMessage(sender, "no-permission");
             return;
         }
         if (args.length < 2) {
@@ -141,7 +140,11 @@ public class BankCommand implements TabExecutor {
         }
         Bank bank = plugin.getBankManager().getBank(args[1]);
         if (bank == null) {
-            MessagesUtil.sendMessage(sender, "bank.not-found");
+            MessagesUtil.sendMessage(sender, "bank.not-found", "%bank%", args[1]);
+            return;
+        }
+        if (!admin && !bank.isMember(player.getUniqueId())) {
+            MessagesUtil.sendMessage(sender, "bank.not-member");
             return;
         }
         MessagesUtil.sendMessage(sender, "bank.balance", "%bank%", bank.getName(),
@@ -149,13 +152,22 @@ public class BankCommand implements TabExecutor {
     }
 
     private void handleInfo(CommandSender sender, String[] args) {
+        boolean admin = sender.hasPermission("dzeconomy.bank.admin");
+        if (sender instanceof Player player && !player.hasPermission("dzeconomy.bank") && !admin) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return;
+        }
         if (args.length < 2) {
             MessagesUtil.sendMessage(sender, "bank.usage-balance");
             return;
         }
         Bank bank = plugin.getBankManager().getBank(args[1]);
         if (bank == null) {
-            MessagesUtil.sendMessage(sender, "bank.not-found");
+            MessagesUtil.sendMessage(sender, "bank.not-found", "%bank%", args[1]);
+            return;
+        }
+        if (sender instanceof Player player && !admin && !bank.isMember(player.getUniqueId())) {
+            MessagesUtil.sendMessage(sender, "bank.not-member");
             return;
         }
         String owner = resolveName(bank.getOwner());
@@ -168,6 +180,10 @@ public class BankCommand implements TabExecutor {
     private void handleList(CommandSender sender) {
         if (!(sender instanceof Player player)) {
             MessagesUtil.sendMessage(sender, "player-only");
+            return;
+        }
+        if (!player.hasPermission("dzeconomy.bank") && !player.hasPermission("dzeconomy.bank.admin")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
             return;
         }
         List<Bank> banks = new ArrayList<>();
@@ -214,13 +230,14 @@ public class BankCommand implements TabExecutor {
         FoliaAdapter.runTaskAsynchronously(plugin, () -> {
             BankManager.Result result = plugin.getBankManager().deposit(args[1], player.getUniqueId(), amount);
             runFor(sender, () -> {
+                if (!player.isOnline()) return;
                 if (result == BankManager.Result.SUCCESS) {
                     MessagesUtil.sendMessage(sender, "bank.deposit-success", "%bank%", args[1],
                             "%amount%", format(amount), "%symbol%", symbol(),
                             "%balance%", format(plugin.getCurrencyManager().getBalance(player.getUniqueId(),
                                     plugin.getBankManager().getCurrency())));
                 } else {
-                    sendResult(sender, result);
+                    sendResult(sender, result, args[1]);
                 }
             });
         });
@@ -245,13 +262,14 @@ public class BankCommand implements TabExecutor {
         FoliaAdapter.runTaskAsynchronously(plugin, () -> {
             BankManager.Result result = plugin.getBankManager().withdraw(args[1], player.getUniqueId(), amount);
             runFor(sender, () -> {
+                if (!player.isOnline()) return;
                 if (result == BankManager.Result.SUCCESS) {
                     MessagesUtil.sendMessage(sender, "bank.withdraw-success", "%bank%", args[1],
                             "%amount%", format(amount), "%symbol%", symbol(),
                             "%balance%", format(plugin.getCurrencyManager().getBalance(player.getUniqueId(),
                                     plugin.getBankManager().getCurrency())));
                 } else {
-                    sendResult(sender, result);
+                    sendResult(sender, result, args[1]);
                 }
             });
         });
@@ -262,11 +280,16 @@ public class BankCommand implements TabExecutor {
             MessagesUtil.sendMessage(sender, "player-only");
             return;
         }
+        if (!player.hasPermission("dzeconomy.bank") && !player.hasPermission("dzeconomy.bank.admin")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return;
+        }
         if (args.length < 3) {
             MessagesUtil.sendMessage(sender, "bank.usage-addmember");
             return;
         }
-        resolveOfflinePlayer(args[2], target -> {
+        resolveOfflinePlayer(sender, args[2], target -> {
+            if (!player.isOnline()) return;
             if (target == null) {
                 MessagesUtil.sendMessage(sender, "player-not-found", "%player%", args[2]);
                 return;
@@ -277,7 +300,7 @@ public class BankCommand implements TabExecutor {
                 MessagesUtil.sendMessage(sender, "bank.member-added", "%bank%", args[1],
                         "%player%", target.getName() != null ? target.getName() : args[2]);
             } else {
-                sendResult(sender, result);
+                sendResult(sender, result, args[1]);
             }
         });
     }
@@ -287,11 +310,16 @@ public class BankCommand implements TabExecutor {
             MessagesUtil.sendMessage(sender, "player-only");
             return;
         }
+        if (!player.hasPermission("dzeconomy.bank") && !player.hasPermission("dzeconomy.bank.admin")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return;
+        }
         if (args.length < 3) {
             MessagesUtil.sendMessage(sender, "bank.usage-removemember");
             return;
         }
-        resolveOfflinePlayer(args[2], target -> {
+        resolveOfflinePlayer(sender, args[2], target -> {
+            if (!player.isOnline()) return;
             if (target == null) {
                 MessagesUtil.sendMessage(sender, "player-not-found", "%player%", args[2]);
                 return;
@@ -302,7 +330,7 @@ public class BankCommand implements TabExecutor {
                 MessagesUtil.sendMessage(sender, "bank.member-removed", "%bank%", args[1],
                         "%player%", target.getName() != null ? target.getName() : args[2]);
             } else {
-                sendResult(sender, result);
+                sendResult(sender, result, args[1]);
             }
         });
     }
@@ -328,7 +356,7 @@ public class BankCommand implements TabExecutor {
         }
     }
 
-    private void sendResult(CommandSender sender, BankManager.Result result) {
+    private void sendResult(CommandSender sender, BankManager.Result result, String bankName) {
         String key = switch (result) {
             case DISABLED -> "bank.disabled";
             case EXISTS -> "bank.exists";
@@ -339,11 +367,12 @@ public class BankCommand implements TabExecutor {
             case INSUFFICIENT_FUNDS -> "bank.insufficient";
             case BALANCE_LIMIT -> "bank.balance-limit";
             case INVALID_NAME -> "bank.invalid-name";
+            case INVALID_AMOUNT -> "invalid-amount";
             case MEMBER_EXISTS -> "bank.member-exists";
             case OWNER_CANNOT_LEAVE -> "bank.owner-cannot-leave";
             default -> "bank.failed";
         };
-        MessagesUtil.sendMessage(sender, key);
+        MessagesUtil.sendMessage(sender, key, "%bank%", bankName != null ? bankName : "");
     }
 
     private void runFor(CommandSender sender, Runnable task) {
@@ -364,11 +393,16 @@ public class BankCommand implements TabExecutor {
     }
 
     private String resolveName(UUID uuid) {
+        org.demonz.dev.dzeconomy.data.PlayerData cached = plugin.getCurrencyManager().getPlayerData(uuid);
+        if (cached != null && cached.getUsername() != null && !cached.getUsername().isBlank()
+                && !cached.getUsername().equals(uuid.toString())) {
+            return cached.getUsername();
+        }
         String name = Bukkit.getOfflinePlayer(uuid).getName();
         return name != null ? name : uuid.toString().substring(0, 8);
     }
 
-    private void resolveOfflinePlayer(String name, java.util.function.Consumer<org.bukkit.OfflinePlayer> callback) {
+    private void resolveOfflinePlayer(CommandSender sender, String name, java.util.function.Consumer<org.bukkit.OfflinePlayer> callback) {
         Player online = Bukkit.getPlayerExact(name);
         if (online != null) {
             callback.accept(online);
@@ -385,7 +419,7 @@ public class BankCommand implements TabExecutor {
         FoliaAdapter.runTaskAsynchronously(plugin, () -> {
             @SuppressWarnings("deprecation")
             org.bukkit.OfflinePlayer resolved = Bukkit.getOfflinePlayer(name);
-            FoliaAdapter.runTask(plugin, () -> callback.accept(resolved));
+            runFor(sender, () -> callback.accept(resolved));
         });
     }
 

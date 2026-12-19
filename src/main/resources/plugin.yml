@@ -28,7 +28,7 @@ commands:
     aliases: [gems]
   economy:
     description: Admin economy commands
-    usage: /<command> [info|reload|version|convert|migrate|status|baltop|history|supply|tax|audit|purge|payout|restore|payall|backup|credits]
+    usage: /<command> [info|reload|version|convert|migrate|status|baltop|history|supply|tax|audit|purge|payout|event|restore|payall|backup|credits]
     aliases: [econ, dzeconomy, dze]
   bank:
     description: Create and manage shared bank accounts
@@ -202,6 +202,7 @@ permissions:
       dzeconomy.admin.audit: true
       dzeconomy.admin.purge: true
       dzeconomy.admin.payout: true
+      dzeconomy.admin.event: true
   dzeconomy.admin.reload:
     description: Reload plugin configuration
     default: op
@@ -252,4 +253,7 @@ permissions:
     default: op
   dzeconomy.admin.payout:
     description: Run or inspect recurring payouts
+    default: op
+  dzeconomy.admin.event:
+    description: Start, stop, or inspect mob reward events
     default: op

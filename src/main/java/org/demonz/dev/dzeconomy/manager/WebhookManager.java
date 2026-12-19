@@ -104,15 +104,29 @@ public class WebhookManager {
             embed.addProperty("timestamp", java.time.Instant.ofEpochMilli(record.getTimestamp()).toString());
 
             JsonObject footer = new JsonObject();
-            footer.addProperty("text", "DZEconomy â€¢ " + record.getCurrency().getId()
-                    + " â€¢ " + plugin.getConfigManager().getConfig()
+            footer.addProperty("text", "DZEconomy \u2022 " + record.getCurrency().getId()
+                    + " \u2022 " + plugin.getConfigManager().getConfig()
                     .getString("webhooks.server-name", "Minecraft server"));
             embed.add("footer", footer);
             embeds.add(embed);
             payload.add("embeds", embeds);
 
+            URI targetUri;
+            try {
+                targetUri = URI.create(url.trim());
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("Invalid webhook URL configured: " + e.getMessage());
+                return;
+            }
+            if (targetUri.getScheme() == null
+                    || (!targetUri.getScheme().equalsIgnoreCase("https")
+                    && !targetUri.getScheme().equalsIgnoreCase("http"))) {
+                plugin.getLogger().warning("Webhook URL must use http or https scheme.");
+                return;
+            }
+
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(url))
+                    .uri(targetUri)
                     .timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
@@ -150,7 +164,7 @@ public class WebhookManager {
                 .append(record.getType().name().toLowerCase(Locale.ROOT)).append("` ")
                 .append(amount);
         if (record.getCounterparty() != null) {
-            text.append(" â€¢ counterparty `").append(resolveName(record.getCounterparty())).append('`');
+            text.append(" \u2022 counterparty `").append(resolveName(record.getCounterparty())).append('`');
         }
         text.append("\nBalance after: `").append(NumberFormatter.formatFull(record.getBalanceAfter())).append('`');
         if (record.getDetail() != null && !record.getDetail().isBlank()) {

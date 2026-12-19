@@ -39,6 +39,7 @@ public class MigrationManager {
     }
     
     public boolean createBackup() {
+        flushLiveState();
         String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date());
         Path backupDir = plugin.getDataFolder().toPath().resolve("backups");
         
@@ -69,6 +70,15 @@ public class MigrationManager {
             return false;
         }
     }
+
+    private void flushLiveState() {
+        if (plugin.getCurrencyManager() != null) {
+            plugin.getCurrencyManager().saveAllPlayersSync();
+        }
+        if (plugin.getTransactionManager() != null) {
+            plugin.getTransactionManager().flush();
+        }
+    }
     
     private void backupDirectory(Path root, Path current, ZipOutputStream zos) throws IOException {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(current)) {
@@ -88,6 +98,7 @@ public class MigrationManager {
     }
     
     public Path createDataSnapshot() throws IOException {
+        flushLiveState();
         String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date());
         Path backupDir = plugin.getDataFolder().toPath().resolve("backups");
         Files.createDirectories(backupDir);
@@ -100,21 +111,31 @@ public class MigrationManager {
 
         JsonArray players = new JsonArray();
         StorageProvider storage = plugin.getStorageProvider();
+        Set<UUID> allUuids = new LinkedHashSet<>();
         if (storage != null) {
-            for (UUID uuid : storage.getAllPlayerUUIDs()) {
-                PlayerData data = storage.loadPlayerData(uuid);
-                if (data == null) continue;
-                JsonObject entry = new JsonObject();
-                entry.addProperty("uuid", uuid.toString());
-                entry.addProperty("name", data.getUsername());
-                JsonObject balances = new JsonObject();
-                for (org.demonz.dev.dzeconomy.currency.CurrencyType type
-                        : org.demonz.dev.dzeconomy.currency.CurrencyType.values()) {
-                    balances.addProperty(type.getId(), data.getBalance(type));
-                }
-                entry.add("balances", balances);
-                players.add(entry);
+            allUuids.addAll(storage.getAllPlayerUUIDs());
+        }
+        if (plugin.getCurrencyManager() != null) {
+            allUuids.addAll(plugin.getCurrencyManager().getCachedPlayerUUIDs());
+        }
+        for (UUID uuid : allUuids) {
+            PlayerData data = plugin.getCurrencyManager() != null
+                    ? plugin.getCurrencyManager().getPlayerData(uuid)
+                    : null;
+            if (data == null && storage != null) {
+                data = storage.loadPlayerData(uuid);
             }
+            if (data == null) continue;
+            JsonObject entry = new JsonObject();
+            entry.addProperty("uuid", uuid.toString());
+            entry.addProperty("name", data.getUsername());
+            JsonObject balances = new JsonObject();
+            for (org.demonz.dev.dzeconomy.currency.CurrencyType type
+                    : org.demonz.dev.dzeconomy.currency.CurrencyType.values()) {
+                balances.addProperty(type.getId(), data.getBalance(type));
+            }
+            entry.add("balances", balances);
+            players.add(entry);
         }
         root.add("players", players);
 
@@ -223,6 +244,11 @@ public class MigrationManager {
                         String name = entry.get("name").getAsString();
                         UUID owner = UUID.fromString(entry.get("owner").getAsString());
                         double balance = entry.has("balance") ? entry.get("balance").getAsDouble() : 0.0;
+                        if (!Double.isFinite(balance) || balance < 0.0) {
+                            skipped++;
+                            plugin.getLogger().warning("Skipped bank snapshot entry with invalid balance: " + name);
+                            continue;
+                        }
                         long created = entry.has("created-at") ? entry.get("created-at").getAsLong()
                                 : System.currentTimeMillis();
                         Set<UUID> members = new LinkedHashSet<>();
@@ -256,6 +282,12 @@ public class MigrationManager {
         }
     }
 
+    public static String normalizeStorageType(String type) {
+        if (type == null) return "";
+        String lower = type.trim().toLowerCase(Locale.ROOT);
+        return "yaml".equals(lower) ? "flatfile" : lower;
+    }
+
     public boolean migrate(String fromType, String toType, CommandSender sender) {        
         if (!validateMigrationType(fromType)) {
             sendMessageSafe(sender, "&cInvalid source storage type: " + fromType + ". Valid types: " + VALID_TYPES);
@@ -266,12 +298,16 @@ public class MigrationManager {
             return false;
         }
         
-        if (fromType.equalsIgnoreCase(toType)) {
+        String normalizedFrom = normalizeStorageType(fromType);
+        String normalizedTo = normalizeStorageType(toType);
+        if (normalizedFrom.equals(normalizedTo)) {
             sendMessageSafe(sender, "&cSource and target storage types are the same!");
             return false;
         }
         
         sendMessageSafe(sender, "&aStarting migration from &e" + fromType + " &ato &e" + toType + "&a...");
+
+        flushLiveState();
         
         sendMessageSafe(sender, "&7Creating backup...");
         if (!createBackup()) {
@@ -285,13 +321,13 @@ public class MigrationManager {
         
         try {
             
-            sourceProvider = createStorageProvider(fromType);
+            sourceProvider = createStorageProvider(normalizedFrom);
             if (sourceProvider == null) {
                 sendMessageSafe(sender, "&cFailed to create source storage provider: " + fromType);
                 return false;
             }
             
-            targetProvider = createStorageProvider(toType);
+            targetProvider = createStorageProvider(normalizedTo);
             if (targetProvider == null) {
                 sendMessageSafe(sender, "&cFailed to create target storage provider: " + toType);
                 return false;
@@ -318,12 +354,33 @@ public class MigrationManager {
                 }
             }
 
+            boolean ledgerOk = true;
+            try {
+                List<org.demonz.dev.dzeconomy.transaction.TransactionRecord> ledger =
+                        sourceProvider.getRecentTransactions(100_000);
+                if (ledger != null && !ledger.isEmpty()) {
+                    List<org.demonz.dev.dzeconomy.transaction.TransactionRecord> ordered =
+                            new ArrayList<>(ledger);
+                    Collections.reverse(ordered);
+                    int batchSize = 500;
+                    for (int i = 0; i < ordered.size(); i += batchSize) {
+                        int end = Math.min(ordered.size(), i + batchSize);
+                        targetProvider.logTransactions(ordered.subList(i, end));
+                    }
+                    sendMessageSafe(sender, "&aMigrated &e" + ordered.size() + " &atransaction record(s).");
+                }
+            } catch (Exception e) {
+                ledgerOk = false;
+                plugin.getLogger().warning("Transaction ledger migration failed: " + e.getMessage());
+                sendMessageSafe(sender, "&cFailed to migrate transaction ledger. Check console for details.");
+            }
+
             sendMessageSafe(sender, "&7Querying all player data from source...");
             Set<UUID> allUUIDs = new HashSet<>(sourceProvider.getAllPlayerUUIDs());
 
-            if (allUUIDs == null || allUUIDs.isEmpty()) {
+            if (allUUIDs.isEmpty()) {
                 sendMessageSafe(sender, "&eNo player data found to migrate.");
-                return banksOk;
+                return banksOk && ledgerOk;
             }
             
             sendMessageSafe(sender, "&aFound &e" + allUUIDs.size() + " &aplayers to migrate.");
@@ -348,7 +405,7 @@ public class MigrationManager {
                         plugin.getLogger().warning("Failed to load player " + uuid + " from source storage");
                     }
                     
-                    if (migrated % 50 == 0) {
+                    if (migrated > 0 && migrated % 50 == 0) {
                         sendMessageSafe(sender, "&7Migrated &e" + migrated + "&7/" + allUUIDs.size() + " players...");
                     }
                 } catch (Exception e) {
@@ -359,13 +416,13 @@ public class MigrationManager {
             
             sendMessageSafe(sender, "&aMigration complete! &e" + migrated + " &aplayers migrated, &e" + failed + " &cfailed.");
             
-            if (failed == 0 && banksOk) {
-                sendMessageSafe(sender, "&aYou can now update your storage type in config.yml to &e" + toType);
+            if (failed == 0 && banksOk && ledgerOk) {
+                sendMessageSafe(sender, "&aYou can now update storage.type in config.yml to &e" + normalizedTo + "&a and restart.");
             } else {
                 sendMessageSafe(sender, "&eSome data failed to migrate. Check console for details.");
             }
 
-            return failed == 0 && banksOk;
+            return failed == 0 && banksOk && ledgerOk;
             
         } catch (Exception e) {
             sendMessageSafe(sender, "&cMigration failed with error: " + e.getMessage());

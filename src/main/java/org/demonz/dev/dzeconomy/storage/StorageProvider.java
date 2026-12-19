@@ -16,6 +16,9 @@ public interface StorageProvider {
 
     boolean savePlayerData(PlayerData data);
     boolean playerDataExists(UUID uuid);
+    default Boolean checkPlayerDataExists(UUID uuid) {
+        return playerDataExists(uuid);
+    }
     void deletePlayerData(UUID uuid);
     List<UUID> getAllPlayerUUIDs();
     void close();
@@ -74,6 +77,14 @@ public interface StorageProvider {
     }
 
     default boolean saveBanks(Collection<Bank> banks) {
+        return false;
+    }
+
+    default boolean saveBank(Bank bank) {
+        return false;
+    }
+
+    default boolean deleteBank(String bankKey) {
         return false;
     }
 

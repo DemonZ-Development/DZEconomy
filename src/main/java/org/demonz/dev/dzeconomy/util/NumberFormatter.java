@@ -6,11 +6,11 @@ import java.util.Map;
 
 public class NumberFormatter {
     
-    private static final ThreadLocal<DecimalFormat> DECIMAL_FORMAT = 
-        ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.00"));
+    private static final ThreadLocal<DecimalFormat> DECIMAL_FORMAT =
+        ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)));
     
     private static final ThreadLocal<DecimalFormat> INTEGER_FORMAT =
-        ThreadLocal.withInitial(() -> new DecimalFormat("#,##0"));
+        ThreadLocal.withInitial(() -> new DecimalFormat("#,##0", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US)));
     
     private static final LinkedHashMap<String, Double> SUFFIXES = new LinkedHashMap<>();
     static {

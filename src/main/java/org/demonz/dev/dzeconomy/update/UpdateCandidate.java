@@ -41,7 +41,8 @@ public class UpdateCandidate {
         String type = versionType == null ? "release" : versionType.trim().toLowerCase(Locale.ROOT);
         return switch (normalizedChannel) {
             case "alpha" -> true;
-            case "beta", "rc" -> type.equals("release") || type.equals("beta");
+            case "beta" -> type.equals("release") || type.equals("stable") || type.equals("rc") || type.equals("beta");
+            case "rc" -> type.equals("release") || type.equals("stable") || type.equals("rc");
             default -> type.equals("release") || type.equals("stable");
         };
     }

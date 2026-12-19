@@ -348,30 +348,54 @@ public class RankManager {
     }
 
     private void refreshAttachments(UUID uuid, Rank rank) {
-        detachAttachments(uuid);
-        if (!autoAttachPermissions || rank == null || rank.getPermissions().isEmpty()) {
-            return;
-        }
         Player player = Bukkit.getPlayer(uuid);
-        if (player == null) {
+        if (player == null || !player.isOnline()) {
+            detachAttachments(uuid);
             return;
         }
-        PermissionAttachment attachment = player.addAttachment(plugin);
-        if (attachment == null) {
-            return;
-        }
-        for (String node : rank.getPermissions()) {
-            if (node == null || node.isBlank()) continue;
-            try {
-                attachment.setPermission(node.trim(), true);
-            } catch (Exception e) {
-                plugin.getLogger().warning("Invalid rank permission '" + node + "' for rank '" + rank.getName() + "': " + e.getMessage());
+        Runnable apply = () -> {
+            detachAttachmentsNow(uuid);
+            if (!autoAttachPermissions || rank == null || rank.getPermissions().isEmpty() || !player.isOnline()) {
+                return;
             }
+            PermissionAttachment attachment = player.addAttachment(plugin);
+            if (attachment == null) {
+                return;
+            }
+            for (String node : rank.getPermissions()) {
+                if (node == null || node.isBlank()) continue;
+                try {
+                    attachment.setPermission(node.trim(), true);
+                } catch (Exception e) {
+                    plugin.getLogger().warning("Invalid rank permission '" + node + "' for rank '" + rank.getName() + "': " + e.getMessage());
+                }
+            }
+            attachments.put(uuid, attachment);
+        };
+        if (org.demonz.dev.dzeconomy.util.FoliaAdapter.isFolia() || !Bukkit.isPrimaryThread()) {
+            if (plugin.isEnabled()) {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, player, apply);
+            }
+        } else {
+            apply.run();
         }
-        attachments.put(uuid, attachment);
     }
 
     private void detachAttachments(UUID uuid) {
+        PermissionAttachment attachment = attachments.get(uuid);
+        if (attachment == null) {
+            return;
+        }
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null && plugin.isEnabled()
+                && (org.demonz.dev.dzeconomy.util.FoliaAdapter.isFolia() || !Bukkit.isPrimaryThread())) {
+            org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, player, () -> detachAttachmentsNow(uuid));
+            return;
+        }
+        detachAttachmentsNow(uuid);
+    }
+
+    private void detachAttachmentsNow(UUID uuid) {
         PermissionAttachment attachment = attachments.remove(uuid);
         if (attachment == null) {
             return;
@@ -385,7 +409,7 @@ public class RankManager {
 
     public void detachAllAttachments() {
         for (UUID uuid : new ArrayList<>(attachments.keySet())) {
-            detachAttachments(uuid);
+            detachAttachmentsNow(uuid);
         }
     }
 }

@@ -83,7 +83,7 @@ public class RedisSyncManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTransaction(EconomyTransactionEvent event) {
-        if (!isEnabled()) return;
+        if (!isEnabled() || !plugin.isEnabled()) return;
         if (Boolean.TRUE.equals(applyingRemote.get())) return;
         TransactionRecord record = event.getRecord();
         if (record == null || record.getAmount() == 0) return;
@@ -94,24 +94,36 @@ public class RedisSyncManager implements Listener {
 
         JsonObject payload = new JsonObject();
         payload.addProperty("server", serverId);
+        payload.addProperty("type", "tx");
         payload.addProperty("player", record.getPlayer().toString());
         payload.addProperty("currency", record.getCurrency().getId());
         payload.addProperty("amount", record.getAmount());
-        payload.addProperty("type", record.getType().name());
+        payload.addProperty("txType", record.getType().name());
         payload.addProperty("at", record.getTimestamp());
+        FoliaAdapter.runTaskAsynchronously(plugin, () -> publish(payload.toString()));
+    }
+
+    public void publishBankSync() {
+        if (!isEnabled() || !plugin.isEnabled()) return;
+        JsonObject payload = new JsonObject();
+        payload.addProperty("server", serverId);
+        payload.addProperty("type", "bank_sync");
+        payload.addProperty("at", System.currentTimeMillis());
         FoliaAdapter.runTaskAsynchronously(plugin, () -> publish(payload.toString()));
     }
 
     private void publish(String message) {
         try {
-            Socket socket = ensurePublisher();
             synchronized (publishLock) {
+                Socket socket = ensurePublisher();
                 writeCommand(socket.getOutputStream(), "PUBLISH", channel, message);
                 readReply(socket.getInputStream());
             }
         } catch (Exception e) {
-            closeQuietly(publisherSocket);
-            publisherSocket = null;
+            synchronized (publishLock) {
+                closeQuietly(publisherSocket);
+                publisherSocket = null;
+            }
             plugin.getLogger().log(Level.FINE, "Redis publish failed: " + e.getMessage());
         }
     }
@@ -183,7 +195,14 @@ public class RedisSyncManager implements Listener {
     private void handleMessage(String json) {
         try {
             JsonObject payload = JsonParser.parseString(json).getAsJsonObject();
-            if (serverId.equals(payload.get("server").getAsString())) return;
+            if (!payload.has("server") || serverId == null || serverId.equals(payload.get("server").getAsString())) return;
+
+            if (payload.has("type") && "bank_sync".equals(payload.get("type").getAsString())) {
+                if (plugin.isEnabled() && plugin.getBankManager() != null) {
+                    FoliaAdapter.runTaskAsynchronously(plugin, () -> plugin.getBankManager().refreshFromStorage());
+                }
+                return;
+            }
 
             UUID uuid = UUID.fromString(payload.get("player").getAsString());
             CurrencyType currency = CurrencyType.fromString(payload.get("currency").getAsString());
@@ -195,7 +214,9 @@ public class RedisSyncManager implements Listener {
                 return;
             }
 
-            FoliaAdapter.runTask(plugin, () -> applyRemoteDelta(uuid, currency, amount));
+            if (plugin.isEnabled()) {
+                FoliaAdapter.runTask(plugin, () -> applyRemoteDelta(uuid, currency, amount));
+            }
         } catch (Exception e) {
             plugin.getLogger().log(Level.FINE, "Ignoring malformed Redis sync payload", e);
         }
@@ -231,7 +252,12 @@ public class RedisSyncManager implements Listener {
                 int length = Integer.parseInt(line);
                 if (length < 0) yield null;
                 byte[] data = in.readNBytes(length);
-                in.read();
+                if (data.length < length) throw new EOFException("Redis connection closed");
+                int cr = in.read();
+                int lf = in.read();
+                if (cr != '\r' || lf != '\n') {
+                    throw new IOException("Malformed Redis bulk string terminator");
+                }
                 yield new String(data, StandardCharsets.UTF_8);
             }
             case '*' -> {

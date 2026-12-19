@@ -55,11 +55,28 @@ class UpdateCheckerTest {
         assertThat(UpdateCandidate.channelAllows("stable", "beta")).isFalse();
         assertThat(UpdateCandidate.channelAllows("stable", "alpha")).isFalse();
         assertThat(UpdateCandidate.channelAllows("beta", "release")).isTrue();
+        assertThat(UpdateCandidate.channelAllows("beta", "rc")).isTrue();
         assertThat(UpdateCandidate.channelAllows("beta", "beta")).isTrue();
         assertThat(UpdateCandidate.channelAllows("beta", "alpha")).isFalse();
-        assertThat(UpdateCandidate.channelAllows("rc", "beta")).isTrue();
+        assertThat(UpdateCandidate.channelAllows("rc", "release")).isTrue();
+        assertThat(UpdateCandidate.channelAllows("rc", "rc")).isTrue();
+        assertThat(UpdateCandidate.channelAllows("rc", "beta")).isFalse();
         assertThat(UpdateCandidate.channelAllows("alpha", "alpha")).isTrue();
         assertThat(UpdateCandidate.channelAllows(null, "release")).isTrue();
+    }
+
+    @Test
+    @DisplayName("Modrinth URL builder encodes loader, project, and game version")
+    void modrinthUrlBuilderEncodesFilters() {
+        String url = ModrinthAPIClient.buildVersionUrl("dzeconomy", "paper", "26.4.1");
+        assertThat(url).contains("/project/dzeconomy/version?loaders=");
+        assertThat(url).contains("paper");
+        assertThat(url).contains("&game_versions=");
+        assertThat(url).contains("26.4.1");
+
+        String blankVersionUrl = ModrinthAPIClient.buildVersionUrl("my proj", "folia", "");
+        assertThat(blankVersionUrl).contains("/project/my%20proj/version?loaders=");
+        assertThat(blankVersionUrl).doesNotContain("game_versions");
     }
 
     @Test

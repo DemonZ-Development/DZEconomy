@@ -46,7 +46,7 @@ public class CombatTagListener implements Listener {
             }
         }
 
-        if (attacker == null) {
+        if (attacker == null || attacker.equals(victim)) {
             return;
         }
 

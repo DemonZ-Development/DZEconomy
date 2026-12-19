@@ -34,15 +34,15 @@ public class MySQLStorageProvider implements StorageProvider {
             String username = org.demonz.dev.dzeconomy.util.EnvResolver.resolve(config.getString("storage.mysql.username", "root"));
             String password = org.demonz.dev.dzeconomy.util.EnvResolver.resolve(config.getString("storage.mysql.password", "password"));
             boolean useSSL = config.getBoolean("storage.mysql.use-ssl", false);
-            int poolSize = config.getInt("storage.mysql.pool-size", 10);
+            int poolSize = Math.max(1, config.getInt("storage.mysql.pool-size", 10));
 
             HikariConfig hc = new HikariConfig();
-            hc.setJdbcUrl(String.format("jdbc:mysql://%s:%d/%s?useSSL=%s&autoReconnect=true&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8",
+            hc.setJdbcUrl(String.format("jdbc:mysql://%s:%d/%s?useSSL=%s&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8",
                 host, port, database, useSSL));
             hc.setUsername(username);
             hc.setPassword(password);
             hc.setMaximumPoolSize(poolSize);
-            hc.setMinimumIdle(2);
+            hc.setMinimumIdle(Math.min(2, poolSize));
             hc.setConnectionTimeout(10000);
             hc.setIdleTimeout(300000);
             hc.setMaxLifetime(600000);
@@ -348,6 +348,11 @@ public class MySQLStorageProvider implements StorageProvider {
     
     @Override
     public boolean playerDataExists(UUID uuid) {
+        return Boolean.TRUE.equals(checkPlayerDataExists(uuid));
+    }
+
+    @Override
+    public Boolean checkPlayerDataExists(UUID uuid) {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement("SELECT 1 FROM dze_players WHERE uuid = ?")) {
             stmt.setString(1, uuid.toString());
@@ -356,7 +361,7 @@ public class MySQLStorageProvider implements StorageProvider {
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to check player data for " + uuid, e);
-            return false;
+            return null;
         }
     }
     
@@ -394,7 +399,7 @@ public class MySQLStorageProvider implements StorageProvider {
         try (Connection conn = dataSource.getConnection();
              PreparedStatement stmt = conn.prepareStatement(
                      "SELECT uuid, " + column + " FROM dze_players ORDER BY " + column + " DESC LIMIT ?")) {
-            stmt.setInt(1, limit);
+            stmt.setInt(1, Math.max(1, limit));
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     UUID uuid = UUID.fromString(rs.getString("uuid"));
@@ -451,7 +456,11 @@ public class MySQLStorageProvider implements StorageProvider {
                     stmt.setDouble(6, record.getAmount());
                     stmt.setDouble(7, record.getBalanceAfter());
                     stmt.setLong(8, record.getTimestamp());
-                    stmt.setString(9, record.getDetail());
+                    String detail = record.getDetail();
+                    if (detail != null && detail.length() > 255) {
+                        detail = detail.substring(0, 255);
+                    }
+                    stmt.setString(9, detail);
                     stmt.addBatch();
                 }
                 stmt.executeBatch();
@@ -651,6 +660,66 @@ public class MySQLStorageProvider implements StorageProvider {
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to save banks", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean saveBank(Bank bank) {
+        if (bank == null) return false;
+        try (Connection connection = dataSource.getConnection()) {
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO dze_banks (bank_key, name, owner_uuid, balance, created_at) VALUES (?, ?, ?, ?, ?) " +
+                        "ON DUPLICATE KEY UPDATE name=VALUES(name), owner_uuid=VALUES(owner_uuid), " +
+                        "balance=VALUES(balance), created_at=VALUES(created_at)")) {
+                    stmt.setString(1, bank.getKey());
+                    stmt.setString(2, bank.getName());
+                    stmt.setString(3, bank.getOwner().toString());
+                    stmt.setDouble(4, bank.getBalance());
+                    stmt.setLong(5, bank.getCreatedAt());
+                    stmt.executeUpdate();
+                }
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "DELETE FROM dze_bank_members WHERE bank_key = ?")) {
+                    stmt.setString(1, bank.getKey());
+                    stmt.executeUpdate();
+                }
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO dze_bank_members (bank_key, member_uuid) VALUES (?, ?)")) {
+                    for (UUID member : bank.getMembers()) {
+                        stmt.setString(1, bank.getKey());
+                        stmt.setString(2, member.toString());
+                        stmt.addBatch();
+                    }
+                    stmt.executeBatch();
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to save bank " + bank.getName(), e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteBank(String bankKey) {
+        if (bankKey == null || bankKey.isBlank()) return false;
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement stmt = connection.prepareStatement("DELETE FROM dze_banks WHERE bank_key = ?")) {
+            stmt.setString(1, bankKey.toLowerCase(Locale.ROOT));
+            stmt.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to delete bank " + bankKey, e);
             return false;
         }
     }

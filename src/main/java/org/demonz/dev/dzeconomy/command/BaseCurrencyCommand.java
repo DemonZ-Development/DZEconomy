@@ -123,7 +123,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             }
 
             String targetName = args[0];
-            resolveOfflinePlayer(targetName, target -> {
+            resolveOfflinePlayer(sender, targetName, target -> {
                 if (target == null || (!target.hasPlayedBefore() && !target.isOnline() && !cm.playerDataExists(target.getUniqueId()))) {
                     MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
                     return;
@@ -204,7 +204,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             return;
         }
 
-        resolveOfflinePlayer(targetName, target -> {
+        resolveOfflinePlayer(player, targetName, target -> {
             if (target == null
                     || (!target.hasPlayedBefore() && !target.isOnline()
                     && !plugin.getCurrencyManager().playerDataExists(target.getUniqueId()))) {
@@ -249,6 +249,12 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         }
 
         CurrencyManager cm = plugin.getCurrencyManager();
+        int scale = cm.getDecimalPlaces(currencyType);
+        amount = org.demonz.dev.dzeconomy.util.MoneyUtil.round(amount, scale);
+        if (amount <= 0) {
+            MessagesUtil.sendMessage(player, "amount-must-be-positive");
+            return;
+        }
         double minTransaction = cm.getMinTransaction(currencyType);
         if (minTransaction > 0 && amount < minTransaction) {
             MessagesUtil.sendMessage(player, "min-transaction",
@@ -303,8 +309,10 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             PlayerData senderData = cm.loadPlayerData(player.getUniqueId());
             if (senderData != null) {
                 double dailySent = senderData.getDailySent(currencyType);
-                if (dailySent + amount > dailyLimit) {
-                    double remaining = Math.max(0.0, dailyLimit - dailySent);
+                int dailyScale = cm.getDecimalPlaces(currencyType);
+                if (org.demonz.dev.dzeconomy.util.MoneyUtil.compare(
+                        org.demonz.dev.dzeconomy.util.MoneyUtil.add(dailySent, amount, dailyScale), dailyLimit, dailyScale) > 0) {
+                    double remaining = Math.max(0.0, org.demonz.dev.dzeconomy.util.MoneyUtil.subtract(dailyLimit, dailySent, dailyScale));
                     MessagesUtil.sendMessage(player, "daily-limit-reached",
                             "%limit%", fmt(dailyLimit),
                             "%remaining%", fmt(remaining),
@@ -336,10 +344,11 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
 
             if (wasOnline && target instanceof Player targetPlayer) {
                 double receiverBalance = cm.getBalance(target.getUniqueId(), currencyType);
+                final double receivedAmount = amount;
                 org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, targetPlayer, () ->
                         MessagesUtil.sendMessage(targetPlayer, commandName + "-receive",
                                 "%player%", player.getName(),
-                                "%amount%", fmt(amount),
+                                "%amount%", fmt(receivedAmount),
                                 "%balance%", fmt(receiverBalance),
                                 "%currency%", commandName));
             } else {
@@ -365,6 +374,11 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                 MessagesUtil.sendMessage(sender, "player-only");
                 return;
             }
+            if (!player.hasPermission("dzeconomy." + commandName + ".history")
+                    && !player.hasPermission("dzeconomy.admin.history")) {
+                MessagesUtil.sendMessage(player, "no-permission");
+                return;
+            }
             targetUuid = player.getUniqueId();
             targetName = player.getName();
             if (args.length == 1) {
@@ -384,7 +398,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             }
             CurrencyManager cm = plugin.getCurrencyManager();
             final int requestedPage = page;
-            resolveOfflinePlayer(targetName, target -> {
+            resolveOfflinePlayer(sender, targetName, target -> {
                 if (target == null
                         || (!target.hasPlayedBefore() && !target.isOnline()
                         && !cm.playerDataExists(target.getUniqueId()))) {
@@ -418,16 +432,22 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
     }
 
     private void sendHistory(CommandSender sender, UUID uuid, String displayName, int page) {
-        if (plugin.getTransactionManager() == null) {
+        if (plugin.getTransactionManager() == null || !plugin.getTransactionManager().isEnabled()) {
             MessagesUtil.sendMessage(sender, "history.disabled");
             return;
         }
         int perPage = Math.max(1, plugin.getConfigManager().getConfig()
                 .getInt("transactions.history-page-size", 8));
         int offset = (page - 1) * perPage;
-        java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
-                plugin.getConfigManager().getConfig()
-                        .getString("transactions.history-time-format", "MM-dd HH:mm"));
+        String pattern = plugin.getConfigManager().getConfig()
+                .getString("transactions.history-time-format", "MM-dd HH:mm");
+        java.text.SimpleDateFormat format;
+        try {
+            format = new java.text.SimpleDateFormat(pattern);
+        } catch (IllegalArgumentException e) {
+            format = new java.text.SimpleDateFormat("MM-dd HH:mm");
+        }
+        final java.text.SimpleDateFormat safeFormat = format;
 
         plugin.getTransactionManager().getHistory(uuid, perPage, offset).thenAccept(records -> {
             Runnable task = () -> {
@@ -444,7 +464,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                         }
                         String amountColor = record.getAmount() >= 0 ? "&a+" : "&c";
                         sender.sendMessage(MessagesUtil.colorize("  &8▸ &7"
-                                + format.format(new java.util.Date(record.getTimestamp()))
+                                + safeFormat.format(new java.util.Date(record.getTimestamp()))
                                 + " &8| &e" + prettyType(record.getType().name())
                                 + counterparty
                                 + " &8| " + amountColor + fmt(Math.abs(record.getAmount()))
@@ -616,14 +636,15 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             return;
         }
 
-        if (cm.isCombatTagged(player.getUniqueId())
+        ConfigManager config = plugin.getConfigManager();
+        if (config.getConfig().getBoolean("transfer.block-during-combat", true)
+                && cm.isCombatTagged(player.getUniqueId())
                 && !plugin.getRankManager().canBypassCombatTag(player.getUniqueId())) {
             MessagesUtil.sendMessage(player, "combat-tagged-request");
             return;
         }
 
-        double amount = request.getAmount();
-        ConfigManager config = plugin.getConfigManager();
+        double amount = org.demonz.dev.dzeconomy.util.MoneyUtil.round(request.getAmount(), cm.getDecimalPlaces(currencyType));
 
         double maxTransaction = config.getConfig().getDouble("transfer.max-transaction",
                 config.getConfig().getDouble("currencies." + commandName + ".max-transaction", -1));
@@ -677,8 +698,10 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
             PlayerData acceptorData = cm.loadPlayerData(player.getUniqueId());
             if (acceptorData != null) {
                 double dailySent = acceptorData.getDailySent(currencyType);
-                if (dailySent + amount > dailyLimit) {
-                    double remaining = Math.max(0.0, dailyLimit - dailySent);
+                int dailyScale = cm.getDecimalPlaces(currencyType);
+                if (org.demonz.dev.dzeconomy.util.MoneyUtil.compare(
+                        org.demonz.dev.dzeconomy.util.MoneyUtil.add(dailySent, amount, dailyScale), dailyLimit, dailyScale) > 0) {
+                    double remaining = Math.max(0.0, org.demonz.dev.dzeconomy.util.MoneyUtil.subtract(dailyLimit, dailySent, dailyScale));
                     MessagesUtil.sendMessage(player, "daily-limit-reached",
                             "%limit%", fmt(dailyLimit),
                             "%remaining%", fmt(remaining),
@@ -687,6 +710,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                 }
             }
         }
+        cm.removeRequest(player.getUniqueId(), request);
         boolean success = cm.transfer(player.getUniqueId(), requester.getUniqueId(), currencyType, amount, dailyLimit);
 
         if (success) {
@@ -696,7 +720,6 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                     senderData.setLastSendTime(currencyType, System.currentTimeMillis());
                 }
             });
-            cm.removeRequest(player.getUniqueId(), request);
 
             double senderBalance = cm.getBalance(player.getUniqueId(), currencyType);
             double receiverBalance = cm.getBalance(requester.getUniqueId(), currencyType);
@@ -714,6 +737,9 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                             "%balance%", fmt(receiverBalance),
                             "%currency%", commandName));
         } else {
+            if (!request.isExpired()) {
+                cm.addRequest(request);
+            }
             MessagesUtil.sendMessage(player, commandName + "-accept-failed",
                     "%player%", requester.getName(),
                     "%amount%", fmt(amount),
@@ -763,10 +789,11 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                 "%amount%", fmt(request.getAmount()),
                 "%currency%", commandName);
 
-        MessagesUtil.sendMessage(requester, commandName + "-deny-receiver",
-                "%player%", player.getName(),
-                "%amount%", fmt(request.getAmount()),
-                "%currency%", commandName);
+        org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, requester, () ->
+                MessagesUtil.sendMessage(requester, commandName + "-deny-receiver",
+                        "%player%", player.getName(),
+                        "%amount%", fmt(request.getAmount()),
+                        "%currency%", commandName));
     }
 
     private void handleAdd(CommandSender sender, String[] args) {
@@ -820,7 +847,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         }
 
         CurrencyManager cm = plugin.getCurrencyManager();
-        resolveOfflinePlayer(targetName, target -> {
+        resolveOfflinePlayer(sender, targetName, target -> {
             if (target == null || (!target.hasPlayedBefore() && !target.isOnline() && !cm.playerDataExists(target.getUniqueId()))) {
                 MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
                 return;
@@ -874,6 +901,10 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         }
     }
     protected void resolveOfflinePlayer(String name, java.util.function.Consumer<org.bukkit.OfflinePlayer> callback) {
+        resolveOfflinePlayer(null, name, callback);
+    }
+
+    protected void resolveOfflinePlayer(CommandSender sender, String name, java.util.function.Consumer<org.bukkit.OfflinePlayer> callback) {
         org.bukkit.entity.Player onlinePlayer = Bukkit.getPlayerExact(name);
         if (onlinePlayer != null) {
             callback.accept(onlinePlayer);
@@ -893,7 +924,11 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
         org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
             @SuppressWarnings("deprecation")
             org.bukkit.OfflinePlayer resolved = Bukkit.getOfflinePlayer(name);
-            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, () -> callback.accept(resolved));
+            if (sender != null) {
+                runOnSenderThread(sender, () -> callback.accept(resolved));
+            } else {
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, () -> callback.accept(resolved));
+            }
         });
     }
 
@@ -930,7 +965,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                 }
             }
 
-            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, () -> {
+            runOnSenderThread(sender, () -> {
                 String separator = MessagesUtil.colorize("&8&l&m----------------------------------------");
                 String currencyDisplayName = commandName.substring(0, 1).toUpperCase() + commandName.substring(1);
 

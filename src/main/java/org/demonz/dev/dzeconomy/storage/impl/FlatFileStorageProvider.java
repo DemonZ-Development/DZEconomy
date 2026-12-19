@@ -225,6 +225,11 @@ public class FlatFileStorageProvider implements StorageProvider {
     public boolean playerDataExists(UUID uuid) {
         return allBalancesCache.containsKey(uuid) || getPlayerFile(uuid).exists();
     }
+
+    @Override
+    public Boolean checkPlayerDataExists(UUID uuid) {
+        return playerDataExists(uuid);
+    }
     
     @Override
     public void deletePlayerData(UUID uuid) {
@@ -295,6 +300,9 @@ public class FlatFileStorageProvider implements StorageProvider {
     }
 
     private List<Map.Entry<UUID, Double>> getSubList(List<Map.Entry<UUID, Double>> list, int limit) {
+        if (limit <= 0) {
+            return new ArrayList<>();
+        }
         if (list.size() <= limit) {
             return new ArrayList<>(list);
         }
@@ -346,7 +354,7 @@ public class FlatFileStorageProvider implements StorageProvider {
     }
 
     @Override
-    public boolean saveBanks(Collection<Bank> banks) {
+    public synchronized boolean saveBanks(Collection<Bank> banks) {
         YamlConfiguration yaml = new YamlConfiguration();
         for (Bank bank : banks) {
             String path = "banks." + bank.getKey();
@@ -369,9 +377,28 @@ public class FlatFileStorageProvider implements StorageProvider {
             }
             return true;
         } catch (IOException e) {
+            deleteTempFile(temp);
             plugin.getLogger().log(Level.SEVERE, "Failed to save banks.yml", e);
             return false;
         }
+    }
+
+    @Override
+    public synchronized boolean saveBank(Bank bank) {
+        if (bank == null) return false;
+        List<Bank> current = loadBanks();
+        current.removeIf(existing -> existing.getKey().equals(bank.getKey()));
+        current.add(bank);
+        return saveBanks(current);
+    }
+
+    @Override
+    public synchronized boolean deleteBank(String bankKey) {
+        if (bankKey == null || bankKey.isBlank()) return false;
+        String lowered = bankKey.toLowerCase(Locale.ROOT);
+        List<Bank> current = loadBanks();
+        current.removeIf(existing -> existing.getKey().equals(lowered));
+        return saveBanks(current);
     }
 
     private void ensureLedgerLoaded() {
@@ -383,13 +410,15 @@ public class FlatFileStorageProvider implements StorageProvider {
                 YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
                 for (Map<?, ?> map : yaml.getMapList("transactions")) {
                     try {
+                        CurrencyType currency = CurrencyType.fromString(String.valueOf(map.get("currency")));
+                        if (currency == null) continue;
                         TransactionRecord record = new TransactionRecord(
                                 String.valueOf(map.get("id")),
                                 ((Number) map.get("timestamp")).longValue(),
                                 UUID.fromString(String.valueOf(map.get("player"))),
                                 map.get("counterparty") != null
                                         ? UUID.fromString(String.valueOf(map.get("counterparty"))) : null,
-                                CurrencyType.fromString(String.valueOf(map.get("currency"))),
+                                currency,
                                 TransactionType.valueOf(String.valueOf(map.get("type"))),
                                 ((Number) map.get("amount")).doubleValue(),
                                 ((Number) map.get("balance-after")).doubleValue(),
@@ -433,6 +462,7 @@ public class FlatFileStorageProvider implements StorageProvider {
                 Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
+            deleteTempFile(temp);
             plugin.getLogger().log(Level.SEVERE, "Failed to save transaction ledger", e);
         }
     }
@@ -471,6 +501,7 @@ public class FlatFileStorageProvider implements StorageProvider {
 
     @Override
     public List<TransactionRecord> getRecentTransactions(int limit) {
+        if (limit <= 0) return new ArrayList<>();
         ensureLedgerLoaded();
         List<TransactionRecord> result = new ArrayList<>();
         synchronized (ledger) {

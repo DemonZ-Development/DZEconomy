@@ -10,14 +10,14 @@ Supported Minecraft versions and server software for DZEconomy v2.4.0.
 
 | Server Software | Supported Versions | API Version | Status |
 |----------------|-------------------|-------------|--------|
-| **Bukkit** | 1.20.4 - 26.4 | `1.20` | Supported |
-| **Spigot** | 1.20.4 - 26.4 | `1.20` | Supported |
-| **Paper** | 1.20.4 - 26.4 | `1.20` | Recommended |
-| **Folia** | 1.20.4 - 26.4 | `1.20` | Supported |
-| **Purpur** | 1.20.4 - 26.4 | `1.20` | Supported |
+| **Bukkit** | 1.20.4 - 26.4.1 | `1.20` | Supported |
+| **Spigot** | 1.20.4 - 26.4.1 | `1.20` | Supported |
+| **Paper** | 1.20.4 - 26.4.1 | `1.20` | Recommended |
+| **Folia** | 1.20.4 - 26.4.1 | `1.20` | Supported |
+| **Purpur** | 1.20.4 - 26.4.1 | `1.20` | Supported |
 
 Paper gives the best performance and compatibility, but every listed platform works.
-DZEconomy 2.4.0 is built against the Paper 26.4 API, so it is ready for the
+DZEconomy 2.4.0 is built against the Paper 26.4.1 API, so it is ready for all
 year-based 26.x releases as well as older 1.20.4+ servers.
 
 ---
@@ -31,7 +31,7 @@ year-based 26.x releases as well as older 1.20.4+ servers.
 | **Java 25** | Required for 26.1+ | Paper 26.1 and newer require Java 25 |
 
 The jar targets Java 17 bytecode (major version 61). Compiling the project itself
-requires JDK 25 because the Paper 26.4 API is a Java 25 artifact, but the published
+requires JDK 25 because the Paper 26.4.1 API is a Java 25 artifact, but the published
 jar does not require Java 25 on servers that do not need it. On a 1.20.4 server
 running Java 17, DZEconomy 2.4.0 loads and runs normally.
 
@@ -68,16 +68,16 @@ Minecraft 1.20.4. All supported versions use the modern adapter.
 |---------------|--------------|-------|
 | 1.20.4 – 1.20.6 | Supported | Java 17 (1.20.4) or Java 21 (1.20.5+) |
 | 1.21.x | Supported | Java 21 |
-| 26.x (26.1 - 26.4) | Supported | Java 25 |
+| 26.x (26.1 - 26.4.1) | Supported | Java 25 |
 
 ### Spigot
 
-Same coverage as Bukkit, from 1.20.4 through 26.4. Paper or Purpur is recommended
+Same coverage as Bukkit, from 1.20.4 through 26.4.1. Paper or Purpur is recommended
 for performance and async support.
 
 ### Paper
 
-Same coverage as Bukkit, from 1.20.4 through 26.4. Best performance of any
+Same coverage as Bukkit, from 1.20.4 through 26.4.1. Best performance of any
 platform and the primary test target.
 
 ### Folia
@@ -85,7 +85,7 @@ platform and the primary test target.
 | Version Range | Support Level | Notes |
 |---------------|--------------|-------|
 | Below 1.20.4 | Not supported | Below the plugin's API baseline |
-| 1.20.4 - 26.4 | Supported | Folia adapter handles region-based scheduling |
+| 1.20.4 - 26.4.1 | Supported | Folia adapter handles region-based scheduling |
 
 Folia support uses region-based schedulers and is detected automatically at
 startup. See [Folia Support](Folia-Support.md).
@@ -118,8 +118,8 @@ DZEconomy declares `api-version: '1.20'` in `plugin.yml`:
 
 | Software | Version | Java | Storage | Status |
 |----------|---------|------|---------|--------|
-| Paper API (compile) | 26.4 build 67 (alpha) | 25 | — | Pass |
-| Paper (runtime) | 26.4 build 67 | 25 | SQLite | Pass (2.4.0 smoke) |
+| Paper API (compile) | 26.4.1 build 74 (alpha) | 25 | — | Pass |
+| Paper (runtime) | 26.4 | 25 | SQLite | Pass (E2E) |
 | Paper (runtime) | 1.20.4 build 499 | 21 | SQLite | Pass (2.4.0 smoke) |
 | Paper console commands | 26.4 build 67 | 25 | SQLite | Pass (version, status; clean enable/disable) |
 | MockBukkit | 1.20 | 21 | SQLite | Pass |
@@ -134,7 +134,7 @@ DZEconomy declares `api-version: '1.20'` in `plugin.yml`:
 | Purpur | 1.21.1 | 21 | SQLite | Pass (E2E) |
 
 The Java 17 bytecode target is verified during the build. CI compiles against the
-Paper 26.4 API and runs the automated test suite on a Java 21 launcher.
+Paper 26.4.1 API and runs the automated test suite on a Java 21 launcher.
 
 ---
 
@@ -169,15 +169,16 @@ Minimum version bumps are announced in advance.
 | Gson | 2.10.1 | Shaded into the jar |
 | Caffeine | 3.1.8 | Shaded into the jar |
 | bStats | 3.2.1 | Shaded into the jar |
+| SLF4J NOP | 2.0.13 | Shaded into the jar |
 
-HikariCP, SQLite JDBC, Gson, Caffeine, and bStats ship inside the jar. No extra
+HikariCP, SQLite JDBC, Gson, Caffeine, bStats, and SLF4J NOP ship inside the jar. No extra
 downloads.
 
 ---
 
 ## Frequently Asked Questions
 
-**Will DZEconomy work on Minecraft 1.27+?**
+**Will DZEconomy work on Minecraft 26.x / 27.x+?**
 
 Yes, as long as the Bukkit API keeps backward compatibility. The
 `api-version: 1.20` declaration is accepted by every newer server, and the version

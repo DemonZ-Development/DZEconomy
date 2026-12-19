@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 2.0.x   | ✅ Active support |
-| < 2.0   | ❌ End of life |
+| 2.4.x   | ✅ Active support |
+| < 2.4   | ❌ End of life |
 
 ## Reporting a Vulnerability
 
@@ -15,7 +15,7 @@ If you discover a security vulnerability in DZEconomy, please report it responsi
 
 ### How to Report
 
-1. **Email**: Send a detailed report to **security@demonzdevelopment.online**
+1. **Email**: Send a detailed report to **security@demonz.org**
 2. **Include**:
    - Description of the vulnerability
    - Steps to reproduce

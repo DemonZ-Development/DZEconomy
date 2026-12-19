@@ -26,25 +26,33 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Verify Tag Matches Project Version
+        run: |
+          TAG_VERSION=${GITHUB_REF#refs/tags/}
+          VERSION=${TAG_VERSION#v}
+          PROJECT_VERSION=$(grep -E "^version\s*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
+          echo "Tag version: $VERSION | build.gradle version: $PROJECT_VERSION"
+          if [ -z "$PROJECT_VERSION" ] || [ "$PROJECT_VERSION" != "$VERSION" ]; then
+            echo "Version mismatch between tag ($TAG_VERSION) and build.gradle ($PROJECT_VERSION)" >&2
+            exit 1
+          fi
+
       - name: Build and Test with Gradle
         run: ./gradlew build
 
-      - name: Rename Output JAR to Match Tag Version
+      - name: Generate SHA-256 Checksums
         run: |
-          TAG_VERSION=${GITHUB_REF#refs/tags/}
-          # Extract version from tag (e.g., v2.0.0 -> 2.0.0)
-          VERSION=${TAG_VERSION#v}
-          echo "Building DZEconomy version $VERSION matching tag $TAG_VERSION"
-          # Find the built JAR and rename it dynamically to prevent version mismatch errors
-          ORIG_JAR=$(ls build/libs/DZEconomy-*.jar)
-          if [ "$ORIG_JAR" != "build/libs/DZEconomy-${VERSION}.jar" ]; then
-            mv "$ORIG_JAR" build/libs/DZEconomy-${VERSION}.jar
-          fi
+          cd build/libs
+          ls -1 DZEconomy-*.jar
+          sha256sum DZEconomy-*.jar > sha256sums.txt
+          cat sha256sums.txt
 
       - name: Create GitHub Release and Upload JAR
         uses: softprops/action-gh-release@v2
         with:
-          files: build/libs/DZEconomy-*.jar
+          files: |
+            build/libs/DZEconomy-*.jar
+            build/libs/sha256sums.txt
           draft: false
           prerelease: false
           generate_release_notes: true

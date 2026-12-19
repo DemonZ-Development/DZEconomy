@@ -56,7 +56,7 @@ Have an idea? [Open a feature request](https://github.com/DemonZ-Development/DZE
 
 ### Prerequisites
 
-- JDK 25 — [Adoptium](https://adoptium.net/) (required to compile against the Paper 26.3 API)
+- JDK 25 — [Adoptium](https://adoptium.net/) (required to compile against the Paper 26.4.1 API)
 - Git
 - An IDE (IntelliJ IDEA recommended)
 

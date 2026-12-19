@@ -41,7 +41,10 @@ public class PlayerDeathListener implements Listener {
             return;
         }
 
-        if (config.getConfig().getStringList("pvp.world-blacklist").contains(victim.getWorld().getName())) {
+        String worldName = victim.getWorld().getName().toLowerCase(java.util.Locale.ROOT);
+        boolean blacklisted = config.getConfig().getStringList("pvp.world-blacklist").stream()
+                .anyMatch(entry -> entry != null && entry.equalsIgnoreCase(worldName));
+        if (blacklisted) {
             return;
         }
 
@@ -61,7 +64,7 @@ public class PlayerDeathListener implements Listener {
             }
             double lossFraction = Math.max(0.0, Math.min(1.0, lossPercent / 100.0));
 
-            double minimumBalance = config.getConfig().getDouble("pvp.minimum-balance." + currencyName, 0.0);
+            double minimumBalance = Math.max(0.0, config.getConfig().getDouble("pvp.minimum-balance." + currencyName, 0.0));
 
             double victimBalance = cm.getBalance(victimUuid, type);
             if (victimBalance <= 0) {

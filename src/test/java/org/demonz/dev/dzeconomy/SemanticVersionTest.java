@@ -186,4 +186,18 @@ class SemanticVersionTest {
 
         assertThat(noSuffix.isNewerThan(withSuffix)).isTrue();
     }
+
+    @Test
+    @DisplayName("Leading v prefix and build metadata are accepted")
+    void testLeadingVAndBuildMetadata() {
+        SemanticVersion prefixed = new SemanticVersion("v2.4.0+build.74");
+        SemanticVersion upper = new SemanticVersion("V2.4.0");
+        SemanticVersion plain = new SemanticVersion("2.4.0");
+
+        assertThat(prefixed.toString()).isEqualTo("2.4.0");
+        assertThat(prefixed.compareTo(plain)).isEqualTo(0);
+        assertThat(upper.compareTo(plain)).isEqualTo(0);
+        assertThatThrownBy(() -> new SemanticVersion(null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

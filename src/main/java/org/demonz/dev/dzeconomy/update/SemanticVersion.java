@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 public class SemanticVersion implements Comparable<SemanticVersion> {
     
-    private static final Pattern VERSION_PATTERN = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)(?:-([a-zA-Z0-9._-]+))?");
+    private static final Pattern VERSION_PATTERN = Pattern.compile("[vV]?(\\d+)\\.(\\d+)\\.(\\d+)(?:-([a-zA-Z0-9._-]+))?(?:\\+[a-zA-Z0-9._-]+)?");
     
     private final int major;
     private final int minor;
@@ -13,6 +13,9 @@ public class SemanticVersion implements Comparable<SemanticVersion> {
     private final String suffix;
     
     public SemanticVersion(String version) {
+        if (version == null) {
+            throw new IllegalArgumentException("Invalid semantic version: null");
+        }
         Matcher matcher = VERSION_PATTERN.matcher(version.trim());
         if (!matcher.matches()) {
             throw new IllegalArgumentException("Invalid semantic version: " + version);

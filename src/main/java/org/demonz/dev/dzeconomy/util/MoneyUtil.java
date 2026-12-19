@@ -67,10 +67,14 @@ public final class MoneyUtil {
     }
 
     public static int compare(double a, double b) {
+        return compare(a, b, DEFAULT_SCALE);
+    }
+
+    public static int compare(double a, double b, int scale) {
         if (!Double.isFinite(a) || !Double.isFinite(b)) {
             return Double.compare(a, b);
         }
-        return Double.compare(round(a), round(b));
+        return Double.compare(round(a, scale), round(b, scale));
     }
 
     /**
@@ -90,6 +94,7 @@ public final class MoneyUtil {
                 pattern.append('0');
             }
         }
-        return new java.text.DecimalFormat(pattern.toString()).format(round(value, safeScale));
+        java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(java.util.Locale.US);
+        return new java.text.DecimalFormat(pattern.toString(), symbols).format(round(value, safeScale));
     }
 }

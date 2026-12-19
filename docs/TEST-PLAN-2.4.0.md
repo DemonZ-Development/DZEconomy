@@ -16,7 +16,7 @@ be executed on staging before tagging `v2.4.0`.
 | Item | Value |
 |---|---|
 | Artifact | `build/libs/DZEconomy-2.4.0.jar` (shadow jar) |
-| Compile | JDK 25 toolchain, Paper API `26.4.build.+` (resolved `26.4.build.67-alpha`) |
+| Compile | JDK 25 toolchain, Paper API `26.4.1.build.74-alpha` |
 | Bytecode | Java 17 (class major 61), `api-version: '1.20'` |
 | Test runtime | Java 21 launcher, MockBukkit 1.20, JUnit 5, Mockito, AssertJ |
 | Config schema | `config-version: 4` (migrates v1/v2/v3 with backup) |

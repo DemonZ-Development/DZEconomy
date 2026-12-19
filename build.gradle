@@ -42,7 +42,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:26.4.build.+'
+    compileOnly 'io.papermc.paper:paper-api:26.4.1.build.74-alpha'
     compileOnly 'me.clip:placeholderapi:2.11.6'
     compileOnly 'net.luckperms:api:5.4'
     compileOnly 'com.github.MilkBowl:VaultAPI:1.7.1'
@@ -90,7 +90,10 @@ shadowJar {
     archiveVersion.set(project.version)
     archiveClassifier.set('')
 
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching('META-INF/services/**') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
     mergeServiceFiles()
 
     relocate 'com.google.gson', 'org.demonz.dev.dzeconomy.libs.gson'

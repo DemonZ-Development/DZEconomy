@@ -44,6 +44,7 @@ public class MessagesUtil {
         if (lower.equals("welcome-new-player")) return "welcome.first-join";
         if (lower.equals("welcome-back")) return "welcome.returning";
         if (lower.equals("update-available")) return "update.notification";
+        if (lower.equals("transfer-cancelled")) return "error.transfer-cancelled";
         if (lower.equals("unknown-subcommand")) return "error.unknown-subcommand";
         if (lower.equals("reload-success")) return "economy.reload.success";
         if (lower.equals("reload-failed")) return "economy.reload.failed";
@@ -130,10 +131,12 @@ public class MessagesUtil {
     }
 
     private String getRawMessage(String resolvedPath) {
+        if (plugin == null || plugin.getConfigManager() == null) {
+            return ColorUtil.translate("&cMessage not found: " + resolvedPath);
+        }
         org.bukkit.configuration.file.FileConfiguration messages = plugin.getConfigManager().getMessages();
         String message = messages.getString(resolvedPath);
         if (message == null) {
-            
             message = "&cMessage not found: " + resolvedPath;
         }
         return ColorUtil.translate(message);
@@ -161,7 +164,7 @@ public class MessagesUtil {
         }
         
         String currency = getCurrencyFromPath(path);
-        if (currency != null) {
+        if (currency != null && plugin != null && plugin.getConfigManager() != null) {
             if (!replacements.containsKey("{symbol}") && !replacements.containsKey("%symbol%")) {
                 String symbol = plugin.getConfigManager().getConfig().getString("currencies." + currency + ".symbol", "$");
                 putReplacement(replacements, "{symbol}", symbol);
@@ -201,10 +204,23 @@ public class MessagesUtil {
         
         switch (key.toLowerCase()) {
             case "%player%":
+                map.put("{player}", value);
                 map.put("{name}", value);
                 map.put("{receiver}", value);
                 map.put("{sender}", value);
                 map.put("{target}", value);
+                break;
+            case "%bank%":
+                map.put("{bank}", value);
+                break;
+            case "%owner%":
+                map.put("{owner}", value);
+                break;
+            case "%members%":
+                map.put("{members}", value);
+                break;
+            case "%backend%":
+                map.put("{backend}", value);
                 break;
             case "%balance%":
                 map.put("{balance}", value);
@@ -220,6 +236,9 @@ public class MessagesUtil {
                 break;
             case "%command%":
                 map.put("{command}", value);
+                break;
+            case "%subcommand%":
+                map.put("{subcommand}", value);
                 break;
             case "%money%":
                 map.put("{money}", value);
@@ -246,6 +265,7 @@ public class MessagesUtil {
                 map.put("{cooldown}", value);
                 break;
             case "%input%":
+                map.put("{input}", value);
                 map.put("{amount}", value);
                 map.put("{timeout}", value);
                 break;
@@ -293,6 +313,15 @@ public class MessagesUtil {
                 break;
             case "%percentage%":
                 map.put("{percentage}", value);
+                break;
+            case "%kills%":
+                map.put("{kills}", value);
+                break;
+            case "%multiplier%":
+                map.put("{multiplier}", value);
+                break;
+            case "%event%":
+                map.put("{event}", value);
                 break;
         }
     }

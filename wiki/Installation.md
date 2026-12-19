@@ -11,11 +11,11 @@ Setup instructions for DZEconomy v2.4.0 on all supported server platforms.
 | Requirement | Details |
 |-------------|---------|
 | **Java** | 17 or newer (21 recommended; 25 required for Minecraft 26.1+) |
-| **Minecraft** | 1.20.4 - 26.4 |
+| **Minecraft** | 1.20.4 - 26.4.1 |
 | **Server Software** | Bukkit, Spigot, Paper, Folia, or Purpur |
 
 The jar compiles to Java 17 bytecode, so it loads on any server running Java 17 and
-up. The project itself is built with JDK 25 against the Paper 26.4 API. A
+up. The project itself is built with JDK 25 against the Paper 26.4.1 API. A
 FeatureAdapter layer handles version differences in the Bukkit API.
 
 ---
@@ -48,7 +48,7 @@ Look for this in the console:
 
 ```
 [INFO] DZEconomy v2.4.0 has been successfully enabled!
-[INFO] Running on Paper 26.4 (26.4.build.67-alpha)
+[INFO] Running on Paper 26.4.1 (26.4.1.build.74-alpha)
 ```
 
 ### 5. Configure
@@ -254,7 +254,7 @@ and is used as a reference for building other language overlays.
 **Solutions**:
 1. Switch from SQLite to MySQL for 50+ players
 2. Increase `auto-save.interval` (default: 300 seconds)
-3. Enable `misc.debug: true` temporarily to find slow operations
+3. Check console logs and `/economy status` to find slow operations
 4. See [Storage](Storage.md) for detailed optimization
 
 ---

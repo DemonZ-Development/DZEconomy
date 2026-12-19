@@ -160,10 +160,7 @@ class IntegrationTest {
         plugin.getCurrencyManager().setBalance(killer.getUniqueId(), CurrencyType.MOBCOIN, 0.0);
 
         Zombie zombie = killer.getWorld().spawn(killer.getLocation(), Zombie.class);
-        
-        EntityDamageByEntityEvent damageEvent = new EntityDamageByEntityEvent(
-                killer, zombie, EntityDamageEvent.DamageCause.ENTITY_ATTACK, 10.0);
-        zombie.setLastDamageCause(damageEvent);
+        zombie.setKiller(killer);
 
         EntityDeathEvent deathEvent = new EntityDeathEvent(zombie, new ArrayList<>(), 0);
         server.getPluginManager().callEvent(deathEvent);

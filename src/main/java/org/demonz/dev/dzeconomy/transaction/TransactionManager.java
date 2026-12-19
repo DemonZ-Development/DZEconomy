@@ -117,6 +117,15 @@ public class TransactionManager {
             retentionTask.cancel();
             retentionTask = null;
         }
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (flushing.get() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(10L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
         flush();
     }
 

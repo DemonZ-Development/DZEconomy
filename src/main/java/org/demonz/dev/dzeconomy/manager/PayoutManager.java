@@ -66,24 +66,18 @@ public class PayoutManager {
 
         List<Player> targets = new ArrayList<>(Bukkit.getOnlinePlayers());
 
+        if (FoliaAdapter.isFolia()) {
+            for (Player player : targets) {
+                FoliaAdapter.runAtEntity(plugin, player, () ->
+                        payIfEligible(player, currency, amount, permission, notify, minPlaytime));
+            }
+            return targets.size();
+        }
+
         int paid = 0;
         for (Player player : targets) {
-            if (permission != null && !permission.isBlank()
-                    && !player.hasPermission(permission)) {
-                continue;
-            }
-            if (minPlaytime > 0 && player.getTicksLived() < minPlaytime * 60L * 20L) {
-                continue;
-            }
-            if (plugin.getCurrencyManager().addBalance(player.getUniqueId(), currency, amount,
-                    TransactionType.PAYOUT)) {
+            if (payIfEligible(player, currency, amount, permission, notify, minPlaytime)) {
                 paid++;
-                if (notify) {
-                    FoliaAdapter.runAtEntity(plugin, player, () -> MessagesUtil.sendMessage(player,
-                            "payouts.received",
-                            "%currency%", currency.getId().toLowerCase(),
-                            "%amount%", plugin.getCurrencyManager().formatAmount(currency, amount)));
-                }
             }
         }
         if (paid > 0) {
@@ -92,5 +86,30 @@ public class PayoutManager {
                             currency.getId(), paid});
         }
         return paid;
+    }
+
+    private boolean payIfEligible(Player player, CurrencyType currency, double amount,
+                                  String permission, boolean notify, int minPlaytime) {
+        if (player == null || !player.isOnline()) {
+            return false;
+        }
+        if (permission != null && !permission.isBlank()
+                && !player.hasPermission(permission)) {
+            return false;
+        }
+        if (minPlaytime > 0 && player.getTicksLived() < minPlaytime * 60L * 20L) {
+            return false;
+        }
+        if (plugin.getCurrencyManager().addBalance(player.getUniqueId(), currency, amount,
+                TransactionType.PAYOUT)) {
+            if (notify) {
+                FoliaAdapter.runAtEntity(plugin, player, () -> MessagesUtil.sendMessage(player,
+                        "payouts.received",
+                        "%currency%", currency.getId().toLowerCase(),
+                        "%amount%", plugin.getCurrencyManager().formatAmount(currency, amount)));
+            }
+            return true;
+        }
+        return false;
     }
 }

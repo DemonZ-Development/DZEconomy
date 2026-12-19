@@ -65,6 +65,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             return true;
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to initialize SQLite storage", e);
+            close();
             return false;
         }
     }
@@ -348,6 +349,11 @@ public class SQLiteStorageProvider implements StorageProvider {
     
     @Override
     public boolean playerDataExists(UUID uuid) {
+        return Boolean.TRUE.equals(checkPlayerDataExists(uuid));
+    }
+
+    @Override
+    public Boolean checkPlayerDataExists(UUID uuid) {
         try (Connection connection = getConnection();
              PreparedStatement stmt = connection.prepareStatement("SELECT 1 FROM dze_players WHERE uuid = ?")) {
             stmt.setString(1, uuid.toString());
@@ -356,7 +362,7 @@ public class SQLiteStorageProvider implements StorageProvider {
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to check player data for " + uuid, e);
-            return false;
+            return null;
         }
     }
     
@@ -394,7 +400,7 @@ public class SQLiteStorageProvider implements StorageProvider {
         try (Connection connection = getConnection();
              PreparedStatement stmt = connection.prepareStatement(
                 "SELECT uuid, " + column + " FROM dze_players ORDER BY " + column + " DESC LIMIT ?")) {
-            stmt.setInt(1, limit);
+            stmt.setInt(1, Math.max(1, limit));
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     UUID uuid = UUID.fromString(rs.getString("uuid"));
@@ -468,7 +474,11 @@ public class SQLiteStorageProvider implements StorageProvider {
         stmt.setDouble(6, record.getAmount());
         stmt.setDouble(7, record.getBalanceAfter());
         stmt.setLong(8, record.getTimestamp());
-        stmt.setString(9, record.getDetail());
+        String detail = record.getDetail();
+        if (detail != null && detail.length() > 255) {
+            detail = detail.substring(0, 255);
+        }
+        stmt.setString(9, detail);
     }
 
     @Override
@@ -655,6 +665,64 @@ public class SQLiteStorageProvider implements StorageProvider {
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to save banks", e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean saveBank(Bank bank) {
+        if (bank == null) return false;
+        try (Connection connection = getConnection()) {
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT OR REPLACE INTO dze_banks (bank_key, name, owner_uuid, balance, created_at) VALUES (?, ?, ?, ?, ?)")) {
+                    stmt.setString(1, bank.getKey());
+                    stmt.setString(2, bank.getName());
+                    stmt.setString(3, bank.getOwner().toString());
+                    stmt.setDouble(4, bank.getBalance());
+                    stmt.setLong(5, bank.getCreatedAt());
+                    stmt.executeUpdate();
+                }
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "DELETE FROM dze_bank_members WHERE bank_key = ?")) {
+                    stmt.setString(1, bank.getKey());
+                    stmt.executeUpdate();
+                }
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO dze_bank_members (bank_key, member_uuid) VALUES (?, ?)")) {
+                    for (UUID member : bank.getMembers()) {
+                        stmt.setString(1, bank.getKey());
+                        stmt.setString(2, member.toString());
+                        stmt.addBatch();
+                    }
+                    stmt.executeBatch();
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(previousAutoCommit);
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to save bank " + bank.getName(), e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteBank(String bankKey) {
+        if (bankKey == null || bankKey.isBlank()) return false;
+        try (Connection connection = getConnection();
+             PreparedStatement stmt = connection.prepareStatement("DELETE FROM dze_banks WHERE bank_key = ?")) {
+            stmt.setString(1, bankKey.toLowerCase(Locale.ROOT));
+            stmt.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.SEVERE, "Failed to delete bank " + bankKey, e);
             return false;
         }
     }

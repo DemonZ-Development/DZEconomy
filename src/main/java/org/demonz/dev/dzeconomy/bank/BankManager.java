@@ -37,8 +37,12 @@ public class BankManager {
         INSUFFICIENT_FUNDS,
         BALANCE_LIMIT,
         INVALID_NAME,
+        INVALID_AMOUNT,
         MEMBER_EXISTS,
         OWNER_CANNOT_LEAVE
+    }
+
+    public record DeleteResult(Result result, double refundedBalance) {
     }
 
     private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_-]{1,32}");
@@ -171,6 +175,18 @@ public class BankManager {
         return owned;
     }
 
+    public synchronized void refreshFromStorage() {
+        org.demonz.dev.dzeconomy.storage.StorageProvider provider = supportedProvider();
+        if (provider == null) return;
+        List<Bank> stored = provider.loadBanks();
+        banks.clear();
+        if (stored != null) {
+            for (Bank bank : stored) {
+                banks.put(bank.getKey(), bank);
+            }
+        }
+    }
+
     public synchronized Result createBank(String name, UUID owner) {
         if (!isEnabled()) return Result.DISABLED;
         if (name == null || !NAME_PATTERN.matcher(name).matches()) return Result.INVALID_NAME;
@@ -182,8 +198,10 @@ public class BankManager {
             return Result.LIMIT_REACHED;
         }
 
-        banks.put(key, new Bank(name, owner, 0.0, System.currentTimeMillis(), null));
-        save();
+        Bank created = new Bank(name, owner, 0.0, System.currentTimeMillis(), null);
+        banks.put(key, created);
+        saveBank(created);
+        notifyBankSync();
         return Result.SUCCESS;
     }
 
@@ -193,13 +211,38 @@ public class BankManager {
         if (bank == null) return Result.NOT_FOUND;
         if (!admin && !bank.isOwner(actor)) return Result.NOT_OWNER;
         banks.remove(bank.getKey());
-        save();
+        deleteBankFromStorage(bank.getKey());
+        notifyBankSync();
         return Result.SUCCESS;
+    }
+
+    public synchronized DeleteResult deleteBankAndRefund(String name, UUID actor, boolean admin) {
+        if (!isEnabled()) return new DeleteResult(Result.DISABLED, 0.0);
+        Bank bank = getBank(name);
+        if (bank == null) return new DeleteResult(Result.NOT_FOUND, 0.0);
+        if (!admin && !bank.isOwner(actor)) return new DeleteResult(Result.NOT_OWNER, 0.0);
+
+        CurrencyType currency = getCurrency();
+        int scale = plugin.getCurrencyManager().getDecimalPlaces(currency);
+        double payout = org.demonz.dev.dzeconomy.util.MoneyUtil.round(bank.getBalance(), scale);
+        if (payout > 0) {
+            double max = plugin.getCurrencyManager().getMaxBalance(currency);
+            if (max >= 0 && plugin.getCurrencyManager().getBalance(actor, currency) + payout > max + 1e-9) {
+                return new DeleteResult(Result.BALANCE_LIMIT, 0.0);
+            }
+            if (!plugin.getCurrencyManager().addBalance(actor, currency, payout, TransactionType.BANK_WITHDRAW)) {
+                return new DeleteResult(Result.INSUFFICIENT_FUNDS, 0.0);
+            }
+        }
+        banks.remove(bank.getKey());
+        deleteBankFromStorage(bank.getKey());
+        notifyBankSync();
+        return new DeleteResult(Result.SUCCESS, payout);
     }
 
     public synchronized Result deposit(String name, UUID actor, double amount) {
         if (!isEnabled()) return Result.DISABLED;
-        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_NAME;
+        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_AMOUNT;
         Bank bank = getBank(name);
         if (bank == null) return Result.NOT_FOUND;
         if (!bank.isMember(actor)
@@ -208,77 +251,120 @@ public class BankManager {
         }
 
         CurrencyType currency = getCurrency();
-        if (!plugin.getCurrencyManager().removeBalance(actor, currency, amount, TransactionType.BANK_DEPOSIT)) {
+        int scale = plugin.getCurrencyManager().getDecimalPlaces(currency);
+        double rounded = org.demonz.dev.dzeconomy.util.MoneyUtil.round(amount, scale);
+        if (rounded <= 0) return Result.INVALID_AMOUNT;
+
+        if (!plugin.getCurrencyManager().removeBalance(actor, currency, rounded, TransactionType.BANK_DEPOSIT)) {
             return Result.INSUFFICIENT_FUNDS;
         }
-        bank.setBalance(bank.getBalance() + amount);
-        save();
+        bank.setBalance(org.demonz.dev.dzeconomy.util.MoneyUtil.add(bank.getBalance(), rounded, scale));
+        saveBank(bank);
+        notifyBankSync();
         return Result.SUCCESS;
     }
 
     public synchronized Result withdraw(String name, UUID actor, double amount) {
         if (!isEnabled()) return Result.DISABLED;
-        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_NAME;
+        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_AMOUNT;
         Bank bank = getBank(name);
         if (bank == null) return Result.NOT_FOUND;
         if (!bank.isMember(actor)) return Result.NOT_MEMBER;
-        if (bank.getBalance() + 1e-9 < amount) return Result.INSUFFICIENT_FUNDS;
 
         CurrencyType currency = getCurrency();
+        int scale = plugin.getCurrencyManager().getDecimalPlaces(currency);
+        double rounded = org.demonz.dev.dzeconomy.util.MoneyUtil.round(amount, scale);
+        if (rounded <= 0) return Result.INVALID_AMOUNT;
+        if (org.demonz.dev.dzeconomy.util.MoneyUtil.compare(bank.getBalance(), rounded, scale) < 0) {
+            return Result.INSUFFICIENT_FUNDS;
+        }
+
         double max = plugin.getCurrencyManager().getMaxBalance(currency);
-        if (max >= 0 && plugin.getCurrencyManager().getBalance(actor, currency) + amount > max + 1e-9) {
+        if (max >= 0 && plugin.getCurrencyManager().getBalance(actor, currency) + rounded > max + 1e-9) {
             return Result.BALANCE_LIMIT;
         }
 
-        bank.setBalance(bank.getBalance() - amount);
-        if (!plugin.getCurrencyManager().addBalance(actor, currency, amount, TransactionType.BANK_WITHDRAW)) {
-            bank.setBalance(bank.getBalance() + amount);
+        double previousBalance = bank.getBalance();
+        bank.setBalance(org.demonz.dev.dzeconomy.util.MoneyUtil.subtract(previousBalance, rounded, scale));
+        if (!plugin.getCurrencyManager().addBalance(actor, currency, rounded, TransactionType.BANK_WITHDRAW)) {
+            bank.setBalance(previousBalance);
             return Result.INSUFFICIENT_FUNDS;
         }
-        save();
+        saveBank(bank);
+        notifyBankSync();
         return Result.SUCCESS;
     }
 
     public synchronized Result bankDepositRaw(String name, double amount) {
         if (!isEnabled()) return Result.DISABLED;
-        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_NAME;
+        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_AMOUNT;
         Bank bank = getBank(name);
         if (bank == null) return Result.NOT_FOUND;
-        bank.setBalance(bank.getBalance() + amount);
-        save();
+        CurrencyType currency = getCurrency();
+        int scale = plugin.getCurrencyManager().getDecimalPlaces(currency);
+        double rounded = org.demonz.dev.dzeconomy.util.MoneyUtil.round(amount, scale);
+        if (rounded <= 0) return Result.INVALID_AMOUNT;
+        bank.setBalance(org.demonz.dev.dzeconomy.util.MoneyUtil.add(bank.getBalance(), rounded, scale));
+        saveBank(bank);
+        logBankRaw(bank, currency, TransactionType.BANK_DEPOSIT, rounded, "vault bank deposit: " + bank.getName());
+        notifyBankSync();
         return Result.SUCCESS;
     }
 
     public synchronized Result bankWithdrawRaw(String name, double amount) {
         if (!isEnabled()) return Result.DISABLED;
-        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_NAME;
+        if (!Double.isFinite(amount) || amount <= 0) return Result.INVALID_AMOUNT;
         Bank bank = getBank(name);
         if (bank == null) return Result.NOT_FOUND;
-        if (bank.getBalance() + 1e-9 < amount) return Result.INSUFFICIENT_FUNDS;
-        bank.setBalance(bank.getBalance() - amount);
-        save();
+        CurrencyType currency = getCurrency();
+        int scale = plugin.getCurrencyManager().getDecimalPlaces(currency);
+        double rounded = org.demonz.dev.dzeconomy.util.MoneyUtil.round(amount, scale);
+        if (rounded <= 0) return Result.INVALID_AMOUNT;
+        if (org.demonz.dev.dzeconomy.util.MoneyUtil.compare(bank.getBalance(), rounded, scale) < 0) {
+            return Result.INSUFFICIENT_FUNDS;
+        }
+        bank.setBalance(org.demonz.dev.dzeconomy.util.MoneyUtil.subtract(bank.getBalance(), rounded, scale));
+        saveBank(bank);
+        logBankRaw(bank, currency, TransactionType.BANK_WITHDRAW, -rounded, "vault bank withdraw: " + bank.getName());
+        notifyBankSync();
         return Result.SUCCESS;
+    }
+
+    private void logBankRaw(Bank bank, CurrencyType currency, TransactionType type, double delta, String detail) {
+        if (plugin.getTransactionManager() == null) return;
+        plugin.getTransactionManager().record(org.demonz.dev.dzeconomy.transaction.TransactionRecord.create(
+                bank.getOwner(), null, currency, type, delta, bank.getBalance(), detail));
+    }
+
+    private void notifyBankSync() {
+        if (plugin.getRedisSyncManager() != null) {
+            plugin.getRedisSyncManager().publishBankSync();
+        }
     }
 
     public synchronized Result addMember(String name, UUID actor, UUID member, boolean admin) {
         if (!isEnabled()) return Result.DISABLED;
+        if (member == null) return Result.NOT_FOUND;
         Bank bank = getBank(name);
         if (bank == null) return Result.NOT_FOUND;
         if (!admin && !bank.isOwner(actor)) return Result.NOT_OWNER;
         if (bank.isMember(member)) return Result.MEMBER_EXISTS;
         bank.addMember(member);
-        save();
+        saveBank(bank);
+        notifyBankSync();
         return Result.SUCCESS;
     }
 
     public synchronized Result removeMember(String name, UUID actor, UUID member, boolean admin) {
         if (!isEnabled()) return Result.DISABLED;
+        if (member == null) return Result.NOT_FOUND;
         Bank bank = getBank(name);
         if (bank == null) return Result.NOT_FOUND;
         if (!admin && !bank.isOwner(actor)) return Result.NOT_OWNER;
         if (bank.isOwner(member)) return Result.OWNER_CANNOT_LEAVE;
         if (!bank.removeMember(member)) return Result.NOT_MEMBER;
-        save();
+        saveBank(bank);
+        notifyBankSync();
         return Result.SUCCESS;
     }
 
@@ -296,6 +382,28 @@ public class BankManager {
                     banks.put(bank.getKey(), bank);
                 }
             }
+        }
+        save();
+    }
+
+    private synchronized void saveBank(Bank bank) {
+        org.demonz.dev.dzeconomy.storage.StorageProvider provider = supportedProvider();
+        if (provider != null) {
+            if (!provider.saveBank(bank)) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to save bank " + bank.getName() + " to storage");
+            }
+            return;
+        }
+        save();
+    }
+
+    private synchronized void deleteBankFromStorage(String bankKey) {
+        org.demonz.dev.dzeconomy.storage.StorageProvider provider = supportedProvider();
+        if (provider != null) {
+            if (!provider.deleteBank(bankKey)) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to delete bank " + bankKey + " from storage");
+            }
+            return;
         }
         save();
     }
@@ -331,6 +439,7 @@ public class BankManager {
                 Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
+            if (temp.exists()) temp.delete();
             plugin.getLogger().log(Level.SEVERE, "Failed to save banks.yml", e);
         }
     }

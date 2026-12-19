@@ -135,8 +135,8 @@ public final class FoliaAdapter {
                 Method runAtFixedRateMethod = asyncScheduler.getClass().getMethod(
                         "runAtFixedRate", Plugin.class, Consumer.class, long.class, long.class, java.util.concurrent.TimeUnit.class
                 );
-                long delayMs = delayTicks * 50L;
-                long periodMs = periodTicks * 50L;
+                long delayMs = Math.max(1L, delayTicks) * 50L;
+                long periodMs = Math.max(1L, periodTicks) * 50L;
                 Object scheduledTask = runAtFixedRateMethod.invoke(
                         asyncScheduler, plugin, wrapAsConsumer(task), delayMs, periodMs, java.util.concurrent.TimeUnit.MILLISECONDS
                 );

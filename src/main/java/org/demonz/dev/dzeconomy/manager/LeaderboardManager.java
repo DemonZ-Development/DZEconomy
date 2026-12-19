@@ -12,12 +12,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class LeaderboardManager {
 
-    private record Cached(List<Map.Entry<UUID, Double>> entries, long fetchedAt) {
+    private record Cached(List<Map.Entry<UUID, Double>> entries, long fetchedAt, int fetchedLimit) {
     }
 
     private final DZEconomy plugin;
     private final Map<CurrencyType, Cached> cache = new ConcurrentHashMap<>();
-    private volatile CompletableFuture<List<Map.Entry<UUID, Double>>> inFlight;
 
     public LeaderboardManager(DZEconomy plugin) {
         this.plugin = plugin;
@@ -32,15 +31,16 @@ public class LeaderboardManager {
         int requested = Math.max(1, limit);
         Cached cached = cache.get(type);
         if (cached != null && System.currentTimeMillis() - cached.fetchedAt() < ttlMillis()
-                && cached.entries().size() >= requested) {
-            List<Map.Entry<UUID, Double>> copy = new ArrayList<>(cached.entries().subList(0, requested));
+                && (cached.entries().size() >= requested || cached.entries().size() < cached.fetchedLimit())) {
+            int to = Math.min(cached.entries().size(), requested);
+            List<Map.Entry<UUID, Double>> copy = new ArrayList<>(cached.entries().subList(0, to));
             return CompletableFuture.completedFuture(copy);
         }
 
         int fetchSize = Math.max(requested, plugin.getConfigManager().getConfig()
                 .getInt("leaderboard.cache-size", 100));
         return plugin.getCurrencyManager().getBalanceTopAsync(type, fetchSize).thenApply(entries -> {
-            cache.put(type, new Cached(new ArrayList<>(entries), System.currentTimeMillis()));
+            cache.put(type, new Cached(new ArrayList<>(entries), System.currentTimeMillis(), fetchSize));
             int to = Math.min(entries.size(), requested);
             return new ArrayList<>(entries.subList(0, to));
         });
@@ -77,9 +77,5 @@ public class LeaderboardManager {
 
     public void shutdown() {
         cache.clear();
-        if (inFlight != null) {
-            inFlight.cancel(true);
-            inFlight = null;
-        }
     }
 }

@@ -85,7 +85,7 @@ config.set("auto-update", null);
 
     private void migrateV3toV4() {
         FileConfiguration config = plugin.getConfigManager().getConfig();
-        plugin.getLogger().info("  Migrating v3 -> v4: Adding transfer confirmation and dual-source update settings...");
+        plugin.getLogger().info("  Migrating v3 -> v4: Adding transfer confirmation, storage, welcome, mob reward, and dual-source update settings...");
         if (!config.contains("transfer.confirm-threshold")) {
             config.set("transfer.confirm-threshold", -1);
         }
@@ -97,6 +97,27 @@ config.set("auto-update", null);
         }
         if (!config.contains("updates.demonz-project-slug")) {
             config.set("updates.demonz-project-slug", "dzeconomy");
+        }
+        if (!config.contains("storage.mysql.use-ssl")) {
+            config.set("storage.mysql.use-ssl", false);
+        }
+        if (!config.contains("welcome-message.enabled")) {
+            config.set("welcome-message.enabled", true);
+        }
+        if (!config.contains("welcome-back-message.enabled")) {
+            config.set("welcome-back-message.enabled", false);
+        }
+        if (!config.contains("mob-rewards.boss-bonus")) {
+            config.set("mob-rewards.boss-bonus", true);
+        }
+        if (!config.contains("mob-rewards.boss-types")) {
+            config.set("mob-rewards.boss-types", java.util.Arrays.asList("ENDER_DRAGON", "WITHER", "WARDEN", "ELDER_GUARDIAN"));
+        }
+        if (!config.contains("mob-rewards.notify-threshold")) {
+            config.set("mob-rewards.notify-threshold", 0.0);
+        }
+        if (!config.contains("mob-rewards.require-player-kill")) {
+            config.set("mob-rewards.require-player-kill", true);
         }
     }
     

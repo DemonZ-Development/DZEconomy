@@ -33,11 +33,16 @@ public class AutoSaveTask implements Runnable {
             try {
                 PlayerData data = cm.getPlayerData(uuid); 
                 if (data != null) {
+                    boolean saved = true;
                     if (data.isDirty()) {
-                        cm.savePlayerData(uuid);
-                        savedCount++;
+                        saved = cm.savePlayerDataWithResult(uuid);
+                        if (saved) {
+                            savedCount++;
+                        } else {
+                            failedCount++;
+                        }
                     }
-                    if (!cm.isPlayerOnline(uuid)) {
+                    if (saved && !cm.isPlayerOnline(uuid)) {
                         cm.unloadPlayerData(uuid);
                     }
                 }

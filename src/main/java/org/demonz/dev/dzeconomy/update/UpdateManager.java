@@ -17,13 +17,17 @@ import java.util.logging.Level;
 public class UpdateManager {
 
     private final DZEconomy plugin;
-    private final ModrinthAPIClient modrinthClient;
-    private final DemonZAPIClient demonZClient;
+    private volatile ModrinthAPIClient modrinthClient;
+    private volatile DemonZAPIClient demonZClient;
     private volatile UpdateCandidate latestCandidate;
     private volatile boolean updateAvailable = false;
 
     public UpdateManager(DZEconomy plugin) {
         this.plugin = plugin;
+        reload();
+    }
+
+    public void reload() {
         FileConfiguration config = plugin.getConfigManager().getConfig();
         String version = plugin.getDescription().getVersion();
         String projectId = config.getString("updates.modrinth-project-id", "dzeconomy");
@@ -40,7 +44,7 @@ public class UpdateManager {
             updateAvailable = latestCandidate != null;
             return updateAvailable;
         }).thenApplyAsync(available -> {
-            if (available) {
+            if (available && plugin.isEnabled()) {
                 FoliaAdapter.runTask(plugin, this::notifyAdmins);
             }
             return available;
@@ -73,7 +77,7 @@ public class UpdateManager {
 
         if (normalizedSource.equals("auto") || normalizedSource.equals("modrinth")) {
             try {
-                for (UpdateCandidate candidate : modrinthClient.fetchCandidates(platform)) {
+                for (UpdateCandidate candidate : modrinthClient.fetchCandidates(platform, mcVersion)) {
                     if (UpdateCandidate.channelAllows(channel, candidate.getVersionType())) {
                         candidates.add(candidate);
                     }
@@ -106,7 +110,7 @@ public class UpdateManager {
     }
 
     private void notifyAdmins() {
-        if (latestCandidate == null) return;
+        if (!plugin.isEnabled() || latestCandidate == null) return;
 
         String downloadUrl = latestCandidate.getDownloadUrl();
         if (downloadUrl == null || downloadUrl.isBlank()) {

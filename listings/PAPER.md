@@ -63,7 +63,7 @@ No configuration changes needed. It just works.
 | `/<currency> deny <player>` | Deny request | `dzeconomy.<currency>.deny` |
 | `/<currency> top [page]` | Leaderboard | `dzeconomy.<currency>.top` |
 | `/<currency> history [player] [page]` | Transaction history | `dzeconomy.<currency>.history` |
-| `/<currency> wallet` | Open the wallet GUI | `dzeconomy.wallet` |
+| `/<currency> wallet` | Open the wallet GUI | `dzeconomy.wallet` or `dzeconomy.<currency>.wallet` |
 | `/<currency> add <player> <amount>` | Add currency | `dzeconomy.<currency>.add` |
 | `/<currency> remove <player> <amount>` | Remove currency | `dzeconomy.<currency>.remove` |
 | `/<currency> set <player> <amount>` | Set balance | `dzeconomy.<currency>.set` |
@@ -85,6 +85,7 @@ No configuration changes needed. It just works.
 | `/economy audit` | Admin audit | `dzeconomy.admin.audit` |
 | `/economy purge <days> confirm` | Purge old ledger rows | `dzeconomy.admin.purge` |
 | `/economy payout [run\|status]` | Recurring payouts | `dzeconomy.admin.payout` |
+| `/economy event <start\|stop\|list\|status> [name]` | Mob reward events | `dzeconomy.admin.event` |
 | `/economy restore [file\|list]` | Restore balances snapshot | `dzeconomy.admin.restore` |
 | `/economy payall <currency> <amount>` | Pay all players | `dzeconomy.admin.payall` |
 | `/economy backup` | Create backup | `dzeconomy.admin.backup` |
@@ -114,11 +115,11 @@ All database operations run asynchronously and never block the tick loop. On Fol
 
 | Software | Versions | Java |
 |----------|----------|------|
-| Paper | 1.20.4 - 26.4 | 17+ |
-| Folia | 1.20.4 - 26.4 | 17+ |
-| Spigot | 1.20.4 - 26.4 | 17+ |
-| Purpur | 1.20.4 - 26.4 | 17+ |
-| Bukkit | 1.20.4 - 26.4 | 17+ |
+| Paper | 1.20.4 - 26.4.1 | 17+ |
+| Folia | 1.20.4 - 26.4.1 | 17+ |
+| Spigot | 1.20.4 - 26.4.1 | 17+ |
+| Purpur | 1.20.4 - 26.4.1 | 17+ |
+| Bukkit | 1.20.4 - 26.4.1 | 17+ |
 
 ---
 
@@ -127,7 +128,7 @@ All database operations run asynchronously and never block the tick loop. On Fol
 - **Wiki:** [GitHub Wiki](https://github.com/DemonZ-Development/DZEconomy/wiki)
 - **Discord:** [discord.com/invite/GYsTt96ypf](https://discord.com/invite/GYsTt96ypf)
 - **GitHub:** [github.com/DemonZ-Development/DZEconomy](https://github.com/DemonZ-Development/DZEconomy)
-- **Website:** [demonzdevelopment.online](https://demonzdevelopment.online)
+- **Website:** [demonz.org](https://demonz.org)
 
 ---
 

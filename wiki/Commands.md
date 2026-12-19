@@ -339,9 +339,9 @@ View detailed version information.
   DZEconomy Version Info
 
   ▸ Installed: v2.4.0
-  ▸ Minecraft: 26.4 (year-based)
-  ▸ Server: Paper 26.4 (26.4.build.67-alpha)
-  ▸ Bukkit API: 26.4.build.67-alpha
+  ▸ Minecraft: 26.4.1 (year-based)
+  ▸ Server: Paper 26.4.1 (26.4.1.build.74-alpha)
+  ▸ Bukkit API: 26.4.1.build.74-alpha
   ▸ Java: 25.0.4
 ─────────────────────────────────
 ```

@@ -12,16 +12,18 @@ This is a combined release. Everything staged for 2.2.0 and 2.3.0 ships here for
 first time, together with the 2.4.0 work below. There are no separate 2.2.0 or 2.3.0
 releases. Upgrading users come from 2.1.3.
 
-The build compiles against the Paper 26.4 API with JDK 25 (latest resolved build:
-`26.4.build.67-alpha`) while still emitting Java 17 bytecode, so one jar runs on every
-supported server from Minecraft 1.20.4 through 26.4, including servers not yet on Java 25.
+The build compiles against the Paper 26.4.1 API with JDK 25 (pinned build:
+`26.4.1.build.74-alpha`) while still emitting Java 17 bytecode, so one jar runs on every
+supported server from Minecraft 1.20.4 through all 26.x releases (`26.1`–`26.4.1`),
+including servers not yet on Java 25.
 `api-version` stays at `1.20`.
 
-### Minecraft 26.4 support
+### Minecraft 26.x support
 
 - Version detection understands both `1.x` and year-based `26.x` strings
   (`MinecraftVersion`); year-based releases are treated as modern for capability checks.
-- Compile target moved to the Paper 26.4 API so upstream removals surface at build time.
+- Compile target moved to the Paper 26.4.1 API (`26.4.1.build.74-alpha`) so upstream
+  removals surface at build time.
 - CI and JitPack build with JDK 25; tests run on the Java 21 launcher with MockBukkit 1.20.
 
 ### Economy platform (staged 2.3.0 work, first release here)
@@ -81,22 +83,46 @@ supported server from Minecraft 1.20.4 through 26.4, including servers not yet o
 ### Upgrade notes (from 2.1.3)
 
 - `config-version` moves from 3 to 4. `ConfigMigrator` backs up `config.yml` first and
-  adds defaults for everything new; existing values are preserved.
+  adds defaults for transfer confirmations, dual-source updates, MySQL SSL, welcome
+  messages, and mob reward options; existing values are preserved.
 - No permission removals and no API signature changes. `CurrencyType` remains a
   three-value enum in the 2.x line.
 - Rollback: restore the backed-up config, keep `banks.yml`/`banks.yml.imported.bak`,
   and reinstall the 2.1.3 jar. New database tables are additive and ignored by 2.1.3.
 
+### Mob rewards and events
+
+- Implemented `global-multipliers`, `kill-streaks` (with per-player window tracking and
+  tier notifications), and `events` (weekend schedule, in-game night tick range, and
+  custom events controlled via `/economy event start|stop|list|status`).
+- Added MythicMobs internal-name detection via reflection, stripped custom-name matching,
+  and `SNOW_GOLEM` / `SNOWMAN` alias resolution.
+- Stored spawner and spawn-egg tags via PersistentDataContainer on modern servers without
+  deprecated metadata writes.
+
 ### Fixed
 
+- Bank operations use incremental single-bank persistence, atomic delete-and-refund,
+  currency-scale rounding, and Redis bank-sync refresh events.
+- Ledger entries now migrate alongside players and banks in `/economy migrate`, and
+  snapshots/backups flush dirty player caches and pending ledger records first.
+- Dual-source update checks pass Minecraft version filters to Modrinth, allow `rc`
+  builds on the `rc` channel, accept `v`-prefixed and `+build` SemVer tags, and rebuild
+  clients on `/economy reload`.
+- Folia thread safety fixes across rank permission attachments, recurring payouts,
+  quit-request notices, and async command callbacks.
 - Bank withdrawals cannot push a wallet past `max-balance`; failed credits roll back.
 - Bank operations are serialised, so concurrent deposits and membership changes cannot
   corrupt stored banks.
-- Redis deltas apply on the server thread for already-cached accounts only.
-- Webhook delivery never touches the server's offline-player lookup and never blocks a
-  balance change.
-- Language overlays fall back key-by-key to `messages.yml`.
-- Modrinth update check no longer queries the invalid `game_versions=["any"]` filter.
+- Redis deltas apply on the server thread for already-cached accounts only, with fixed
+  RESP bulk-string framing and synchronized publisher initialization.
+- Webhook delivery never touches the server's offline-player lookup, fixes bullet
+  encoding, validates target URIs, and never blocks a balance change.
+- Language overlays fall back key-by-key to `messages.yml` and support custom files
+  placed in the plugin folder without overwriting `messages.yml` on save.
+- `PlaceholderAPIExpansion` returns `null` for unknown placeholders instead of `0.00`.
+- `ColorUtil` strips `&#RRGGBB`, `<#RRGGBB>`, and `§x` hex codes when `bedrock.strip-hex`
+  is enabled.
 - Removed dead GUI cleanup code that called the removed `InventoryView#getTitle()`.
 
 

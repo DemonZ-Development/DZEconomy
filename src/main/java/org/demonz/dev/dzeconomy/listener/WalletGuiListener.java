@@ -53,8 +53,24 @@ public class WalletGuiListener implements Listener {
             if (action == null) return;
             switch (action) {
                 case "close" -> player.closeInventory();
-                case "history" -> HistoryGui.open(plugin, player, 1);
-                case "bank" -> BankListGui.open(plugin, player, 1);
+                case "history" -> {
+                    if (!player.hasPermission("dzeconomy.money.history")
+                            && !player.hasPermission("dzeconomy.mobcoin.history")
+                            && !player.hasPermission("dzeconomy.gem.history")
+                            && !player.hasPermission("dzeconomy.admin.history")) {
+                        MessagesUtil.sendMessage(player, "no-permission");
+                        return;
+                    }
+                    HistoryGui.open(plugin, player, 1);
+                }
+                case "bank" -> {
+                    if (!player.hasPermission("dzeconomy.bank")
+                            && !player.hasPermission("dzeconomy.bank.admin")) {
+                        MessagesUtil.sendMessage(player, "no-permission");
+                        return;
+                    }
+                    BankListGui.open(plugin, player, 1);
+                }
                 default -> {
                 }
             }
@@ -68,7 +84,13 @@ public class WalletGuiListener implements Listener {
             if (action == null) return;
             switch (action) {
                 case "close" -> player.closeInventory();
-                case "wallet" -> WalletGui.open(plugin, player);
+                case "wallet" -> {
+                    if (!player.hasPermission("dzeconomy.wallet")) {
+                        MessagesUtil.sendMessage(player, "no-permission");
+                        return;
+                    }
+                    WalletGui.open(plugin, player);
+                }
                 case "prev" -> HistoryGui.open(plugin, player, Math.max(1, gui.getPage() - 1));
                 case "next" -> HistoryGui.open(plugin, player, gui.getPage() + 1);
                 default -> {
@@ -84,7 +106,13 @@ public class WalletGuiListener implements Listener {
             if (action == null) return;
             switch (action) {
                 case "close" -> player.closeInventory();
-                case "wallet" -> WalletGui.open(plugin, player);
+                case "wallet" -> {
+                    if (!player.hasPermission("dzeconomy.wallet")) {
+                        MessagesUtil.sendMessage(player, "no-permission");
+                        return;
+                    }
+                    WalletGui.open(plugin, player);
+                }
                 case "prev" -> BankListGui.open(plugin, player, Math.max(1, gui.getPage() - 1));
                 case "next" -> BankListGui.open(plugin, player, gui.getPage() + 1);
                 default -> {
@@ -162,7 +190,7 @@ public class WalletGuiListener implements Listener {
 
         Player player = event.getPlayer();
         String input = event.getMessage().trim();
-        if (input.equalsIgnoreCase("cancel")) {
+        if (input.equalsIgnoreCase("cancel") || input.equalsIgnoreCase("cancelar")) {
             FoliaAdapter.runAtEntity(plugin, player,
                     () -> MessagesUtil.sendMessage(player, "bank.gui-cancelled"));
             return;
@@ -176,6 +204,11 @@ public class WalletGuiListener implements Listener {
     }
 
     private void beginBankPrompt(Player player, Bank bank, boolean deposit) {
+        String perm = deposit ? "dzeconomy.bank.deposit" : "dzeconomy.bank.withdraw";
+        if (!player.hasPermission(perm) && !player.hasPermission("dzeconomy.bank.admin")) {
+            MessagesUtil.sendMessage(player, "no-permission");
+            return;
+        }
         BankManager manager = plugin.getBankManager();
         if (manager == null || !manager.isEnabled() || bank == null) {
             MessagesUtil.sendMessage(player, "bank.gui-unavailable");
@@ -215,7 +248,12 @@ public class WalletGuiListener implements Listener {
                     ? plugin.getCurrencyManager().getBalance(player.getUniqueId(), currency)
                     : bank.getBalance();
         } else {
-            String cleaned = input.replace(",", "").replace("$", "").trim();
+            String sym = symbol(currency);
+            String cleaned = input.replace(",", "").replace("$", "");
+            if (sym != null && !sym.isEmpty()) {
+                cleaned = cleaned.replace(sym, "");
+            }
+            cleaned = cleaned.trim();
             try {
                 amount = Double.parseDouble(cleaned);
             } catch (NumberFormatException e) {
@@ -223,6 +261,7 @@ public class WalletGuiListener implements Listener {
                 return;
             }
         }
+        amount = org.demonz.dev.dzeconomy.util.MoneyUtil.round(amount, plugin.getCurrencyManager().getDecimalPlaces(currency));
         if (!Double.isFinite(amount) || amount <= 0) {
             MessagesUtil.sendMessage(player, "bank.gui-invalid-amount");
             return;
@@ -234,6 +273,7 @@ public class WalletGuiListener implements Listener {
                     ? manager.deposit(pending.bankKey(), player.getUniqueId(), finalAmount)
                     : manager.withdraw(pending.bankKey(), player.getUniqueId(), finalAmount);
             FoliaAdapter.runAtEntity(plugin, player, () -> {
+                if (!player.isOnline()) return;
                 if (result == BankManager.Result.SUCCESS) {
                     String key = pending.deposit() ? "bank.deposit-success" : "bank.withdraw-success";
                     MessagesUtil.sendMessage(player, key,
@@ -243,13 +283,13 @@ public class WalletGuiListener implements Listener {
                             "%balance%", plugin.getCurrencyManager().formatAmount(currency,
                                     plugin.getCurrencyManager().getBalance(player.getUniqueId(), currency)));
                 } else {
-                    sendBankResult(player, result);
+                    sendBankResult(player, result, pending.bankName());
                 }
             });
         });
     }
 
-    private void sendBankResult(Player player, BankManager.Result result) {
+    private void sendBankResult(Player player, BankManager.Result result, String bankName) {
         String key = switch (result) {
             case DISABLED -> "bank.disabled";
             case EXISTS -> "bank.exists";
@@ -260,11 +300,12 @@ public class WalletGuiListener implements Listener {
             case INSUFFICIENT_FUNDS -> "bank.insufficient";
             case BALANCE_LIMIT -> "bank.balance-limit";
             case INVALID_NAME -> "bank.invalid-name";
+            case INVALID_AMOUNT -> "bank.gui-invalid-amount";
             case MEMBER_EXISTS -> "bank.member-exists";
             case OWNER_CANNOT_LEAVE -> "bank.owner-cannot-leave";
             default -> "bank.failed";
         };
-        MessagesUtil.sendMessage(player, key);
+        MessagesUtil.sendMessage(player, key, "%bank%", bankName != null ? bankName : "");
     }
 
     private void executeConfirmedTransfer(TransferConfirmGui gui, Player player) {

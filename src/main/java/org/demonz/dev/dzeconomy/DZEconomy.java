@@ -67,6 +67,7 @@ public class DZEconomy extends JavaPlugin {
     private org.demonz.dev.dzeconomy.util.FoliaAdapter.FoliaTask combatCleanupHandle;
     private org.demonz.dev.dzeconomy.util.FoliaAdapter.FoliaTask updateCheckHandle;
     private org.demonz.dev.dzeconomy.util.FoliaAdapter.FoliaTask interestHandle;
+    private InterestTask interestTask;
 
     private long startupTime;
 
@@ -321,14 +322,21 @@ public class DZEconomy extends JavaPlugin {
     
     private void scheduleTasks() {
         
-        long autoSaveInterval = configManager.getConfig().getLong("auto-save.interval", 300) * 20L;
-        AutoSaveTask autoSaveTask = new AutoSaveTask(this);
-        autoSaveHandle = FoliaAdapter.runTaskTimerAsynchronously(this, autoSaveTask, autoSaveInterval, autoSaveInterval);
+        long autoSaveSeconds = configManager.getConfig().getLong("auto-save.interval", 300);
+        autoSaveHandle = null;
+        if (autoSaveSeconds > 0) {
+            long autoSaveInterval = autoSaveSeconds * 20L;
+            AutoSaveTask autoSaveTask = new AutoSaveTask(this);
+            autoSaveHandle = FoliaAdapter.runTaskTimerAsynchronously(this, autoSaveTask, autoSaveInterval, autoSaveInterval);
+        } else {
+            getLogger().info("Periodic auto-save disabled (auto-save.interval <= 0); data saves on shutdown.");
+        }
         
         DailyResetTask dailyResetTask = new DailyResetTask(this);
         dailyResetHandle = FoliaAdapter.runTaskTimer(this, dailyResetTask, 1200L, 1200L);
         
-        long requestTimeout = configManager.getConfig().getLong("request.timeout", 60) * 20L;
+        long requestTimeoutSeconds = Math.max(10L, Math.min(60L, configManager.getConfig().getLong("request.timeout", 60)));
+        long requestTimeout = requestTimeoutSeconds * 20L;
         RequestTimeoutTask requestTimeoutTask = new RequestTimeoutTask(this);
         requestTimeoutHandle = FoliaAdapter.runTaskTimer(this, requestTimeoutTask, requestTimeout, requestTimeout);
         
@@ -339,14 +347,15 @@ public class DZEconomy extends JavaPlugin {
         }
         
         interestHandle = null;
+        interestTask = null;
         if (hasInterestEnabledRank()) {
-            InterestTask interestTask = new InterestTask(this);
+            interestTask = new InterestTask(this);
             interestHandle = FoliaAdapter.runTaskTimerAsynchronously(this, interestTask, 1200L, 1200L);
         }
 
         updateCheckHandle = null;
         if (configManager.getConfig().getBoolean("updates.check-enabled", true)) {
-            long updateInterval = configManager.getConfig().getLong("updates.check-interval", 21600) * 20L;
+            long updateInterval = Math.max(3600L, configManager.getConfig().getLong("updates.check-interval", 21600)) * 20L;
             updateCheckHandle = FoliaAdapter.runTaskTimer(this, () -> {
                 if (updateManager != null) {
                     updateManager.checkForUpdates();
@@ -399,6 +408,8 @@ public class DZEconomy extends JavaPlugin {
     public EntityDeathListener getEntityDeathListener() { return entityDeathListener; }
     public DZEconomyAPI getAPI() { return api; }
     public PlaceholderAPIExpansion getPlaceholderExpansion() { return placeholderExpansion; }
+    public UpdateManager getUpdateManager() { return updateManager; }
+    public InterestTask getInterestTask() { return interestTask; }
 
     public long getStartupTime() { return startupTime; }
 
@@ -420,6 +431,9 @@ public class DZEconomy extends JavaPlugin {
         if (redisSyncManager != null) {
             redisSyncManager.stop();
             redisSyncManager.start();
+        }
+        if (updateManager != null) {
+            updateManager.reload();
         }
     }
 

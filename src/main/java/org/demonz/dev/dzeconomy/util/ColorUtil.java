@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 public class ColorUtil {
 
-    private static final Pattern HEX = Pattern.compile("&#[0-9a-fA-F]{6}");
+    private static final Pattern HEX = Pattern.compile("&#[0-9a-fA-F]{6}|<#[0-9a-fA-F]{6}>|[\u00a7&]x(?:[\u00a7&][0-9a-fA-F]){6}");
 
     private static volatile boolean miniMessageResolved;
     private static Object miniMessageInstance;

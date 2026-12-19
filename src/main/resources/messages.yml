@@ -225,6 +225,15 @@ economy:
   history:
     usage: "&cUsage: &e/economy history <player> [page]"
 
+  # ── Event ───────────────────────────────────────────────────
+  event:
+    usage: "&cUsage: &e/economy event <start|stop|list|status> [name]"
+    started: "&aStarted mob reward event &e{event}&a (&f{multiplier}x {currency}&a)."
+    stopped: "&cStopped mob reward event &e{event}&c."
+    stopped-all: "&cStopped all active mob reward events."
+    not-found: "&cNo custom event named &f{event} &cfound in mob-rewards.yml."
+    none-active: "&7No custom mob reward events are currently active."
+
   # ── Purge ───────────────────────────────────────────────────
   purge:
     usage: "&cUsage: &e/economy purge <days> confirm"
@@ -312,6 +321,7 @@ mob-rewards:
   # Shown when a player earns a mob reward.
   # Placeholders: {amount}, {currency}, {mob}
   reward: "&a+{amount} {currency} &7(from killing {mob})"
+  streak: "&6* Kill Streak x{kills}! &7({multiplier}x rewards)"
 
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                  HISTORY MESSAGES                           ║
@@ -352,7 +362,7 @@ bank:
   limit: "&cYou have reached the maximum number of banks."
   insufficient: "&cThe bank (or your wallet) does not have enough funds."
   balance-limit: "&cYour wallet is already at the maximum balance for that currency."
-  invalid-name: "&cInvalid bank name or amount. Use letters, numbers, and underscores (3-24 characters)."
+  invalid-name: "&cInvalid bank name or amount. Use letters, numbers, underscores, or hyphens (1-32 characters)."
   member-exists: "&cThat player is already a member of the bank."
   owner-cannot-leave: "&cThe bank owner cannot be removed."
   failed: "&cThe bank operation failed."

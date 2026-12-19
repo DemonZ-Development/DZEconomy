@@ -44,7 +44,7 @@ public class PlaceholderAPIExpansion extends PlaceholderExpansion {
     @Override
     public @NotNull String getAuthor() {
         return plugin.getDescription().getAuthors().isEmpty() 
-            ? "DemonzDevelopment" 
+            ? "DemonZ Development" 
             : plugin.getDescription().getAuthors().get(0);
     }
     
@@ -189,11 +189,19 @@ public class PlaceholderAPIExpansion extends PlaceholderExpansion {
 
                 if (lower.endsWith("_short")) {
                     String currencyName = lower.substring(0, lower.length() - 6);
-                    double balance = readBalance(uuid, currencyName);
+                    CurrencyType type = CurrencyType.fromString(currencyName);
+                    if (type == null) {
+                        return null;
+                    }
+                    double balance = readBalance(uuid, type.getId());
                     return NumberFormatter.formatShort(balance);
                 }
 
-                double balance = readBalance(uuid, lower);
+                CurrencyType type = CurrencyType.fromString(lower);
+                if (type == null) {
+                    return null;
+                }
+                double balance = readBalance(uuid, type.getId());
                 return NumberFormatter.formatFull(balance);
             }
         }

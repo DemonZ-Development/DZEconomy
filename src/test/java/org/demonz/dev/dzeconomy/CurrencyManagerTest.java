@@ -475,7 +475,7 @@ class CurrencyManagerTest {
     void testLoadFailureDoesNotMarkNewPlayer() {
         UUID uuid = UUID.randomUUID();
         when(mockStorage.loadPlayerData(uuid)).thenReturn(null);
-        when(mockStorage.playerDataExists(uuid)).thenReturn(true);
+        when(mockStorage.checkPlayerDataExists(uuid)).thenReturn(true);
 
         PlayerData data = currencyManager.loadPlayerData(uuid);
 
@@ -484,11 +484,23 @@ class CurrencyManagerTest {
     }
 
     @Test
+    @DisplayName("Storage error during existence check returns null instead of creating new player")
+    void testLoadFailureWithStorageErrorReturnsNull() {
+        UUID uuid = UUID.randomUUID();
+        when(mockStorage.loadPlayerData(uuid)).thenReturn(null);
+        when(mockStorage.checkPlayerDataExists(uuid)).thenReturn(null);
+
+        PlayerData data = currencyManager.loadPlayerData(uuid);
+
+        assertThat(data).isNull();
+    }
+
+    @Test
     @DisplayName("Missing record still marks a genuinely new player")
     void testMissingRecordMarksNewPlayer() {
         UUID uuid = UUID.randomUUID();
         when(mockStorage.loadPlayerData(uuid)).thenReturn(null);
-        when(mockStorage.playerDataExists(uuid)).thenReturn(false);
+        when(mockStorage.checkPlayerDataExists(uuid)).thenReturn(false);
 
         PlayerData data = currencyManager.loadPlayerData(uuid);
 

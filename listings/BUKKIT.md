@@ -33,7 +33,7 @@ DZEconomy gives you three currencies out of the box: Money, MobCoins, and Gems. 
 - **Placeholders** — 25+ PlaceholderAPI placeholders with 5-second caching
 - **Storage Backends** — SQLite by default, MySQL with connection pooling, plus FlatFile migration. Live migration between them
 - **Folia Native** — Full region-based scheduling with automatic detection
-- **Wide Compatibility** — Same jar runs from Java 17 and Minecraft 1.20.4 through Java 25 and Minecraft 26.4
+- **Wide Compatibility** — Same jar runs from Java 17 and Minecraft 1.20.4 through Java 25 and Minecraft 26.4.1
 - **Auto-Save and Backups** — Configurable intervals and manual backup creation
 
 ---
@@ -45,7 +45,7 @@ DZEconomy gives you three currencies out of the box: Money, MobCoins, and Gems. 
 3. Restart the server
 4. Run `/economy reload` after configuring
 
-**Requirements:** Java 17+ (21 recommended, 25 for Minecraft 26.1+), Minecraft 1.20.4 - 26.4, Bukkit/Spigot/Paper/Folia/Purpur
+**Requirements:** Java 17+ (21 recommended, 25 for Minecraft 26.1+), Minecraft 1.20.4 - 26.4.1, Bukkit/Spigot/Paper/Folia/Purpur
 
 ---
 
@@ -81,7 +81,7 @@ DZEconomy gives you three currencies out of the box: Money, MobCoins, and Gems. 
 - **Wiki:** https://github.com/DemonZ-Development/DZEconomy/wiki
 - **GitHub:** https://github.com/DemonZ-Development/DZEconomy
 - **Issues:** https://github.com/DemonZ-Development/DZEconomy/issues
-- **Website:** https://demonzdevelopment.online
+- **Website:** https://demonz.org
 
 ---
 

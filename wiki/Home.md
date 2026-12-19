@@ -2,13 +2,13 @@
 
 # DZEconomy Wiki
 
-A multi-currency economy plugin for Minecraft. By [DemonZ Development](https://demonzdevelopment.online).
+A multi-currency economy plugin for Minecraft. By [DemonZ Development](https://demonz.org).
 
 ---
 
 ## Overview
 
-DZEconomy gives you three currencies, a rank multiplier system, combat tagging, PVP loot, and mob rewards in one plugin. It also includes an auditable transaction ledger, shared banks, a wallet GUI, recurring payouts, webhooks, and optional Redis sync. It runs on Bukkit, Spigot, Paper, Folia, and Purpur, from Minecraft 1.20.4 through 26.4.
+DZEconomy gives you three currencies, a rank multiplier system, combat tagging, PVP loot, and mob rewards in one plugin. It also includes an auditable transaction ledger, shared banks, a wallet GUI, recurring payouts, webhooks, and optional Redis sync. It runs on Bukkit, Spigot, Paper, Folia, and Purpur, from Minecraft 1.20.4 through 26.4.1 (all 26.x).
 
 ### The Three Currencies
 
@@ -40,7 +40,7 @@ DZEconomy gives you three currencies, a rank multiplier system, combat tagging, 
 - **Portable snapshots** — `/economy backup` and `/economy restore` for safe balance recovery
 - **Language overlays** — `messages_es.yml` ships as an example; MiniMessage is supported
 - **Folia compatible** — Region-based scheduling out of the box
-- **Update checker** — Automatic notifications from Modrinth
+- **Update checker** — Dual-source automatic notifications from DemonZ and Modrinth
 - **Auto-save and backups** — Configurable intervals and manual backups
 - **Daily limits and cooldowns** — Per-currency transfer limits
 - **Fully configurable** — Every message, format, and behavior is changeable
@@ -61,7 +61,7 @@ You should see this in the console:
 
 ```
 [INFO] DZEconomy v2.4.0 has been successfully enabled!
-[INFO] Running on Paper 26.4 (26.4.build.67-alpha)
+[INFO] Running on Paper 26.4.1 (26.4.1.build.74-alpha)
 ```
 
 ### 3. Play
@@ -106,7 +106,7 @@ Players can immediately use:
 | Discord | [discord.com/invite/GYsTt96ypf](https://discord.com/invite/GYsTt96ypf) |
 | Issue Tracker | [GitHub Issues](https://github.com/DemonZ-Development/DZEconomy/issues) |
 | Source Code | [GitHub](https://github.com/DemonZ-Development/DZEconomy) |
-| Website | [demonzdevelopment.online](https://demonzdevelopment.online) |
+| Website | [demonz.org](https://demonz.org) |
 
 ---
 
@@ -117,7 +117,7 @@ DZEconomy is licensed under the GNU General Public License v3.0. See [LICENSE](h
 ---
 
 <p align="center">
-  DZEconomy v2.4.0 — by <a href="https://demonzdevelopment.online">DemonZ Development</a>
+  DZEconomy v2.4.0 — by <a href="https://demonz.org">DemonZ Development</a>
 </p>
 
 ---

@@ -102,7 +102,7 @@ neutral:
     message: ""
 
   # ── Snow Golems ─────────────────────────────────────────────
-  SNOWMAN:
+  SNOW_GOLEM:
     mobcoin: 1
     money: 0
     gem: 0

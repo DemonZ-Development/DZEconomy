@@ -74,12 +74,20 @@ public class VaultEconomyBridge implements Economy {
 
     @Override
     public String currencyNamePlural() {
-        return "Money";
+        try {
+            return economy().getConfigManager().getConfig().getString("currencies.money.plural", "Dollars");
+        } catch (IllegalStateException e) {
+            return "Dollars";
+        }
     }
 
     @Override
     public String currencyNameSingular() {
-        return "Money";
+        try {
+            return economy().getConfigManager().getConfig().getString("currencies.money.singular", "Dollar");
+        } catch (IllegalStateException e) {
+            return "Dollar";
+        }
     }
 
     @Override
@@ -137,12 +145,16 @@ public class VaultEconomyBridge implements Economy {
 
     @Override
     public boolean has(String playerName, double amount) {
-        return getBalance(playerName) >= amount;
+        if (!Double.isFinite(amount) || amount < 0 || !moneyEnabled()) return false;
+        return org.demonz.dev.dzeconomy.util.MoneyUtil.compare(getBalance(playerName), amount, moneyScale()) >= 0;
     }
 
     @Override
     public boolean has(OfflinePlayer player, double amount) {
-        return economy().getCurrencyManager().hasBalance(player.getUniqueId(), CurrencyType.MONEY, amount);
+        if (player == null || !Double.isFinite(amount) || amount < 0 || !moneyEnabled()) return false;
+        Double peeked = economy().getCurrencyManager().peekBalance(player.getUniqueId(), CurrencyType.MONEY);
+        if (peeked == null) return false;
+        return org.demonz.dev.dzeconomy.util.MoneyUtil.compare(peeked, amount, moneyScale()) >= 0;
     }
 
     @Override
@@ -381,7 +393,9 @@ public class VaultEconomyBridge implements Economy {
             case NOT_MEMBER -> "Not a bank member";
             case LIMIT_REACHED -> "Bank limit reached";
             case INSUFFICIENT_FUNDS -> "Insufficient funds";
-            case INVALID_NAME -> "Invalid bank name or amount";
+            case BALANCE_LIMIT -> "Balance limit reached";
+            case INVALID_NAME -> "Invalid bank name";
+            case INVALID_AMOUNT -> "Invalid bank amount";
             case MEMBER_EXISTS -> "Player is already a member";
             case OWNER_CANNOT_LEAVE -> "The owner cannot leave the bank";
             default -> "Bank operation failed";

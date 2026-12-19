@@ -60,7 +60,7 @@ public class HistoryGui implements InventoryHolder {
         HistoryGui gui = new HistoryGui(plugin, player, page);
         player.openInventory(gui.getInventory());
 
-        if (plugin.getTransactionManager() == null) {
+        if (plugin.getTransactionManager() == null || !plugin.getTransactionManager().isEnabled()) {
             gui.render(List.of(), 1);
             return;
         }
@@ -197,7 +197,11 @@ public class HistoryGui implements InventoryHolder {
             }
         } catch (Exception ignored) {
         }
-        return new SimpleDateFormat(pattern);
+        try {
+            return new SimpleDateFormat(pattern);
+        } catch (IllegalArgumentException e) {
+            return new SimpleDateFormat("MM-dd HH:mm");
+        }
     }
 
     private String resolvePlayerName(UUID uuid) {

@@ -30,6 +30,12 @@ public class InterestTask implements Runnable {
         this.plugin = plugin;
     }
 
+    public void removePlayer(UUID uuid) {
+        if (uuid != null) {
+            lastPayout.remove(uuid);
+        }
+    }
+
     @Override
     public void run() {
         CurrencyManager cm = plugin.getCurrencyManager();
@@ -55,7 +61,7 @@ public class InterestTask implements Runnable {
                 if (!interest.isEnabled() || interest.getRate() <= 0) {
                     continue;
                 }
-                long last = lastPayout.getOrDefault(uuid, now);
+                long last = lastPayout.computeIfAbsent(uuid, k -> now);
                 if (now - last < interest.getIntervalSeconds() * 1000L) {
                     continue;
                 }

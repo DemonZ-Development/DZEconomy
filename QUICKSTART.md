@@ -333,7 +333,7 @@ storage:
 - Read the full **README.md** for detailed documentation
 - Check **API_EXAMPLE.java** if you're a developer
 - Contact: DemonZ Development
-- Website: [demonzdevelopment.online](https://demonzdevelopment.online)
+- Website: [demonz.org](https://demonz.org)
 - GitHub: [github.com/DemonZ-Development/DZEconomy](https://github.com/DemonZ-Development/DZEconomy)
 
 ---

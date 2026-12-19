@@ -102,8 +102,10 @@ public class EconomyCommand implements TabExecutor {
                 return handlePurge(sender, args);
             case "payout":
                 return handlePayout(sender, args);
+            case "event":
+                return handleEvent(sender, args);
             default:
-                MessagesUtil.sendMessage(sender, "unknown-subcommand", "%subcommand%", sub);
+                MessagesUtil.sendMessage(sender, "unknown-subcommand", "%command%", "economy", "%subcommand%", sub);
                 return true;
         }
     }
@@ -138,9 +140,9 @@ public class EconomyCommand implements TabExecutor {
         sender.sendMessage(separator);
         sender.sendMessage(MessagesUtil.colorize("&6&l  DZEconomy &7Credits"));
         sender.sendMessage(MessagesUtil.colorize(""));
-        sender.sendMessage(MessagesUtil.colorize("  &8▸ &eAuthor&8: &7DemonzDevelopment"));
+        sender.sendMessage(MessagesUtil.colorize("  &8▸ &eAuthor&8: &7DemonZ Development"));
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eVersion&8: &7" + plugin.getDescription().getVersion()));
-        sender.sendMessage(MessagesUtil.colorize("  &8▸ &eWebsite&8: &7demonzdevelopment.online"));
+        sender.sendMessage(MessagesUtil.colorize("  &8▸ &eWebsite&8: &7demonz.org"));
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eContributors&8: &7The community"));
         sender.sendMessage(MessagesUtil.colorize(""));
         sender.sendMessage(MessagesUtil.colorize("  &7Thank you for using DZEconomy!"));
@@ -237,6 +239,7 @@ public class EconomyCommand implements TabExecutor {
         sender.sendMessage(MessagesUtil.colorize("  &8▸ &eCombat Tags&8: &7" + cm.getActiveCombatTagCount()));
 
         org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
+            cm.saveAllPlayersSync();
             List<String> totalLines = new ArrayList<>();
             for (CurrencyType type : CurrencyType.values()) {
                 double total = cm.getTotalCurrency(type);
@@ -335,22 +338,28 @@ public class EconomyCommand implements TabExecutor {
         final int finalPage = page;
         String targetName = args[1];
         CurrencyManager cm = plugin.getCurrencyManager();
-        resolveOfflinePlayer(targetName, target -> {
+        resolveOfflinePlayer(sender, targetName, target -> {
             if (target == null
                     || (!target.hasPlayedBefore() && !target.isOnline()
                     && !cm.playerDataExists(target.getUniqueId()))) {
                 MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
                 return;
             }
-            if (plugin.getTransactionManager() == null) {
+            if (plugin.getTransactionManager() == null || !plugin.getTransactionManager().isEnabled()) {
                 MessagesUtil.sendMessage(sender, "history.disabled");
                 return;
             }
             int perPage = Math.max(1, plugin.getConfigManager().getConfig()
                     .getInt("transactions.history-page-size", 8));
-            java.text.SimpleDateFormat format = new java.text.SimpleDateFormat(
-                    plugin.getConfigManager().getConfig()
-                            .getString("transactions.history-time-format", "MM-dd HH:mm"));
+            String pattern = plugin.getConfigManager().getConfig()
+                    .getString("transactions.history-time-format", "MM-dd HH:mm");
+            java.text.SimpleDateFormat format;
+            try {
+                format = new java.text.SimpleDateFormat(pattern);
+            } catch (IllegalArgumentException e) {
+                format = new java.text.SimpleDateFormat("MM-dd HH:mm");
+            }
+            final java.text.SimpleDateFormat safeFormat = format;
             String displayName = target.getName() != null ? target.getName() : targetName;
             plugin.getTransactionManager().getHistory(target.getUniqueId(),
                     perPage, (finalPage - 1) * perPage).thenAccept(records -> {
@@ -366,7 +375,7 @@ public class EconomyCommand implements TabExecutor {
                                     ? " &8-> &7" + resolvePlayerName(record.getCounterparty()) : "";
                             String amountColor = record.getAmount() >= 0 ? "&a+" : "&c";
                             sender.sendMessage(MessagesUtil.colorize("  &8▸ &7"
-                                    + format.format(new java.util.Date(record.getTimestamp()))
+                                    + safeFormat.format(new java.util.Date(record.getTimestamp()))
                                     + " &8| &e" + record.getType().name().toLowerCase().replace('_', ' ')
                                     + counterparty
                                     + " &8| " + amountColor + fmt(record.getCurrency(), Math.abs(record.getAmount()))
@@ -394,6 +403,7 @@ public class EconomyCommand implements TabExecutor {
         sender.sendMessage(MessagesUtil.colorize("&7Calculating economy supply..."));
         org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
             CurrencyManager cm = plugin.getCurrencyManager();
+            cm.saveAllPlayersSync();
             List<String> lines = new ArrayList<>();
             for (CurrencyType type : CurrencyType.values()) {
                 double total = cm.getTotalCurrency(type);
@@ -428,7 +438,7 @@ public class EconomyCommand implements TabExecutor {
             MessagesUtil.sendMessage(sender, "no-permission");
             return true;
         }
-        if (plugin.getTransactionManager() == null) {
+        if (plugin.getTransactionManager() == null || !plugin.getTransactionManager().isEnabled()) {
             MessagesUtil.sendMessage(sender, "history.disabled");
             return true;
         }
@@ -466,7 +476,7 @@ public class EconomyCommand implements TabExecutor {
             MessagesUtil.sendMessage(sender, "no-permission");
             return true;
         }
-        if (plugin.getTransactionManager() == null) {
+        if (plugin.getTransactionManager() == null || !plugin.getTransactionManager().isEnabled()) {
             MessagesUtil.sendMessage(sender, "history.disabled");
             return true;
         }
@@ -575,20 +585,86 @@ public class EconomyCommand implements TabExecutor {
         }
         if (args[1].equalsIgnoreCase("run")) {
             sender.sendMessage(MessagesUtil.colorize("&7Running payout round..."));
-            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
+            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, () -> {
                 int paid = plugin.getPayoutManager().runPayout();
                 Runnable task = () -> sender.sendMessage(MessagesUtil.colorize(
-                        "&a[DZEconomy] &7Paid &e" + paid + " &7player(s)."));
-                if (sender instanceof Player) {
-                    org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, (Player) sender, task);
-                } else {
-                    org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
-                }
+                        org.demonz.dev.dzeconomy.util.FoliaAdapter.isFolia()
+                                ? "&a[DZEconomy] &7Scheduled payout for &e" + paid + " &7player(s)."
+                                : "&a[DZEconomy] &7Paid &e" + paid + " &7player(s)."));
+                runOnSenderThread(sender, task);
             });
             return true;
         }
-        MessagesUtil.sendMessage(sender, "unknown-subcommand", "%subcommand%", args[1]);
+        MessagesUtil.sendMessage(sender, "unknown-subcommand", "%command%", "economy", "%subcommand%", args[1]);
         return true;
+    }
+
+    private boolean handleEvent(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("dzeconomy.admin.event")) {
+            MessagesUtil.sendMessage(sender, "no-permission");
+            return true;
+        }
+        org.demonz.dev.dzeconomy.listener.EntityDeathListener listener = plugin.getEntityDeathListener();
+        if (listener == null) {
+            sender.sendMessage(MessagesUtil.colorize("&c[DZEconomy] &7Mob rewards listener is unavailable."));
+            return true;
+        }
+        if (args.length < 2 || args[1].equalsIgnoreCase("status") || args[1].equalsIgnoreCase("list")) {
+            java.util.Set<String> active = listener.getActiveEvents();
+            java.util.Set<String> configured = listener.getConfiguredEventNames();
+            sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            sender.sendMessage(MessagesUtil.colorize("&6&l  Mob Reward Events"));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &eScheduled Enabled&8: &7" + listener.isEventsEnabled()));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &eActive Custom&8: &7" + (active.isEmpty() ? "none" : String.join(", ", active))));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &eConfigured&8: &7" + (configured.isEmpty() ? "none" : String.join(", ", configured))));
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy event start <name> &8| &estop <name|all>"));
+            sender.sendMessage(MessagesUtil.colorize("&8&l&m----------------------------------------"));
+            return true;
+        }
+        String action = args[1].toLowerCase(java.util.Locale.ROOT);
+        if (action.equals("start")) {
+            if (args.length < 3) {
+                MessagesUtil.sendMessage(sender, "economy.event.usage");
+                return true;
+            }
+            String name = args[2];
+            if (listener.startEvent(name)) {
+                var ev = listener.getCustomEvent(name);
+                MessagesUtil.sendMessage(sender, "economy.event.started",
+                        "%event%", ev != null ? ev.name() : name,
+                        "%multiplier%", ev != null ? String.valueOf(ev.multiplier()) : "1.0",
+                        "%currency%", ev != null ? ev.currency() : "all");
+            } else {
+                MessagesUtil.sendMessage(sender, "economy.event.not-found", "%event%", name);
+            }
+            return true;
+        }
+        if (action.equals("stop")) {
+            if (args.length < 3) {
+                MessagesUtil.sendMessage(sender, "economy.event.usage");
+                return true;
+            }
+            String name = args[2];
+            if (name.equalsIgnoreCase("all")) {
+                listener.stopAllEvents();
+                MessagesUtil.sendMessage(sender, "economy.event.stopped-all");
+            } else if (listener.stopEvent(name)) {
+                MessagesUtil.sendMessage(sender, "economy.event.stopped", "%event%", name);
+            } else {
+                MessagesUtil.sendMessage(sender, "economy.event.none-active");
+            }
+            return true;
+        }
+        MessagesUtil.sendMessage(sender, "economy.event.usage");
+        return true;
+    }
+
+    private void runOnSenderThread(CommandSender sender, Runnable task) {
+        if (sender instanceof Player player) {
+            org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, player, task);
+        } else {
+            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, task);
+        }
     }
 
     private boolean handleConvert(CommandSender sender, String[] args) {
@@ -631,7 +707,7 @@ public class EconomyCommand implements TabExecutor {
         }
 
         CurrencyManager cm = plugin.getCurrencyManager();
-        resolveOfflinePlayer(targetName, target -> {
+        resolveOfflinePlayer(sender, targetName, target -> {
             if (target == null || (!target.hasPlayedBefore() && !target.isOnline() && !cm.playerDataExists(target.getUniqueId()))) {
                 MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
                 return;
@@ -683,7 +759,7 @@ public class EconomyCommand implements TabExecutor {
         return true;
     }
 
-    private void resolveOfflinePlayer(String name, java.util.function.Consumer<org.bukkit.OfflinePlayer> callback) {
+    private void resolveOfflinePlayer(CommandSender sender, String name, java.util.function.Consumer<org.bukkit.OfflinePlayer> callback) {
         org.bukkit.entity.Player onlinePlayer = Bukkit.getPlayerExact(name);
         if (onlinePlayer != null) {
             callback.accept(onlinePlayer);
@@ -703,7 +779,7 @@ public class EconomyCommand implements TabExecutor {
         org.demonz.dev.dzeconomy.util.FoliaAdapter.runTaskAsynchronously(plugin, () -> {
             @SuppressWarnings("deprecation")
             org.bukkit.OfflinePlayer resolved = Bukkit.getOfflinePlayer(name);
-            org.demonz.dev.dzeconomy.util.FoliaAdapter.runTask(plugin, () -> callback.accept(resolved));
+            runOnSenderThread(sender, () -> callback.accept(resolved));
         });
     }
 
@@ -718,19 +794,21 @@ public class EconomyCommand implements TabExecutor {
             return true;
         }
 
-        String fromStorage = args[1].toLowerCase();
-        String toStorage = args[2].toLowerCase();
-
-        if (fromStorage.equals(toStorage)) {
-            MessagesUtil.sendMessage(sender, "migrate-same-storage");
-            return true;
-        }
+        String fromStorage = args[1].toLowerCase(java.util.Locale.ROOT);
+        String toStorage = args[2].toLowerCase(java.util.Locale.ROOT);
 
         List<String> validStorages = Arrays.asList("sqlite", "mysql", "flatfile", "yaml");
         if (!validStorages.contains(fromStorage) || !validStorages.contains(toStorage)) {
             MessagesUtil.sendMessage(sender, "migrate-invalid-storage",
                     "%from%", fromStorage,
                     "%to%", toStorage);
+            return true;
+        }
+
+        String normalizedFrom = org.demonz.dev.dzeconomy.manager.MigrationManager.normalizeStorageType(fromStorage);
+        String normalizedTo = org.demonz.dev.dzeconomy.manager.MigrationManager.normalizeStorageType(toStorage);
+        if (normalizedFrom.equals(normalizedTo)) {
+            MessagesUtil.sendMessage(sender, "migrate-same-storage", "%backend%", normalizedFrom);
             return true;
         }
 
@@ -937,7 +1015,7 @@ public class EconomyCommand implements TabExecutor {
 
         CurrencyManager cm = plugin.getCurrencyManager();
         final CurrencyType finalType = type;
-        resolveOfflinePlayer(targetName, target -> {
+        resolveOfflinePlayer(sender, targetName, target -> {
             if (target == null || (!target.hasPlayedBefore() && !target.isOnline() && !cm.playerDataExists(target.getUniqueId()))) {
                 MessagesUtil.sendMessage(sender, "player-not-found", "%player%", targetName);
                 return;
@@ -1050,6 +1128,9 @@ public class EconomyCommand implements TabExecutor {
         if (sender.hasPermission("dzeconomy.admin.payout")) {
             sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy payout [run|status] &8- &7Recurring payouts"));
         }
+        if (sender.hasPermission("dzeconomy.admin.event")) {
+            sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy event <start|stop|list|status> [name] &8- &7Mob reward events"));
+        }
         if (sender.hasPermission("dzeconomy.admin.restore")) {
             sender.sendMessage(MessagesUtil.colorize("  &8▸ &e/economy restore <file> &8- &7Restore a balance snapshot"));
         }
@@ -1058,21 +1139,10 @@ public class EconomyCommand implements TabExecutor {
 
     private CurrencyType parseCurrencyType(String input) {
         if (input == null) return null;
-        switch (input.toLowerCase()) {
-            case "money":
-            case "coins":
-                return CurrencyType.MONEY;
-            case "mobcoin":
-            case "mobcoins":
-            case "mob_coin":
-            case "mob_coins":
-                return CurrencyType.MOBCOIN;
-            case "gem":
-            case "gems":
-                return CurrencyType.GEM;
-            default:
-                return null;
+        if ("coins".equalsIgnoreCase(input.trim())) {
+            return CurrencyType.MONEY;
         }
+        return CurrencyType.fromString(input);
     }
 
     @Override
@@ -1099,6 +1169,7 @@ public class EconomyCommand implements TabExecutor {
             if (sender.hasPermission("dzeconomy.admin.audit")) subs.add("audit");
             if (sender.hasPermission("dzeconomy.admin.purge")) subs.add("purge");
             if (sender.hasPermission("dzeconomy.admin.payout")) subs.add("payout");
+            if (sender.hasPermission("dzeconomy.admin.event")) subs.add("event");
             String input = args[0].toLowerCase();
             for (String sub : subs) {
                 if (sub.startsWith(input)) {
@@ -1170,6 +1241,12 @@ public class EconomyCommand implements TabExecutor {
                     if ("run".startsWith(args[1].toLowerCase())) completions.add("run");
                     if ("status".startsWith(args[1].toLowerCase())) completions.add("status");
                     break;
+                case "event":
+                    if (!sender.hasPermission("dzeconomy.admin.event")) break;
+                    for (String act : List.of("start", "stop", "list", "status")) {
+                        if (act.startsWith(args[1].toLowerCase())) completions.add(act);
+                    }
+                    break;
                 case "migrate":
                     if (!sender.hasPermission("dzeconomy.admin.migrate")) break;
                     List<String> storages = Arrays.asList("sqlite", "mysql", "flatfile");
@@ -1224,6 +1301,20 @@ public class EconomyCommand implements TabExecutor {
                     completions.add("1");
                     completions.add("2");
                     completions.add("3");
+                    break;
+                case "event":
+                    if (!sender.hasPermission("dzeconomy.admin.event") || plugin.getEntityDeathListener() == null) break;
+                    String action = args[1].toLowerCase(java.util.Locale.ROOT);
+                    if (action.equals("start")) {
+                        for (String name : plugin.getEntityDeathListener().getConfiguredEventNames()) {
+                            if (name.startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) completions.add(name);
+                        }
+                    } else if (action.equals("stop")) {
+                        if ("all".startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) completions.add("all");
+                        for (String name : plugin.getEntityDeathListener().getActiveEvents()) {
+                            if (name.startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) completions.add(name);
+                        }
+                    }
                     break;
             }
         } else if (args.length == 4) {

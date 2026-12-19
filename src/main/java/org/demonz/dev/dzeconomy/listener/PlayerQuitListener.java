@@ -31,12 +31,18 @@ public class PlayerQuitListener implements Listener {
 
         cm.setPlayerOnline(uuid, false);
 
-        PlayerData data = cm.loadPlayerData(uuid);
+        PlayerData data = cm.getPlayerData(uuid);
         if (data != null) {
             data.setLastSeen(System.currentTimeMillis());
         }
 
         cm.removeCombatTag(uuid);
+        if (plugin.getInterestTask() != null) {
+            plugin.getInterestTask().removePlayer(uuid);
+        }
+        if (plugin.getEntityDeathListener() != null) {
+            plugin.getEntityDeathListener().removePlayer(uuid);
+        }
         plugin.getRankManager().removePlayerRank(uuid);
         if (plugin.getLuckPermsIntegration() != null) {
             plugin.getLuckPermsIntegration().removePlayer(uuid);
@@ -50,9 +56,10 @@ public class PlayerQuitListener implements Listener {
             cm.removeRequest(request.getRequestedPlayer(), request);
             Player targetPlayer = plugin.getServer().getPlayer(request.getRequestedPlayer());
             if (targetPlayer != null && targetPlayer.isOnline()) {
-                MessagesUtil.sendMessage(targetPlayer, "request-cancelled-quit",
-                        "%player%", player.getName(),
-                        "%currency%", request.getCurrencyType().name().toLowerCase());
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, targetPlayer, () ->
+                        MessagesUtil.sendMessage(targetPlayer, "request-cancelled-quit",
+                                "%player%", player.getName(),
+                                "%currency%", request.getCurrencyType().name().toLowerCase()));
             }
         }
 
@@ -61,9 +68,10 @@ public class PlayerQuitListener implements Listener {
             cm.removeRequest(request.getRequestedPlayer(), request);
             Player requester = plugin.getServer().getPlayer(request.getRequester());
             if (requester != null && requester.isOnline()) {
-                MessagesUtil.sendMessage(requester, "request-cancelled-quit",
-                        "%player%", player.getName(),
-                        "%currency%", request.getCurrencyType().name().toLowerCase());
+                org.demonz.dev.dzeconomy.util.FoliaAdapter.runAtEntity(plugin, requester, () ->
+                        MessagesUtil.sendMessage(requester, "request-cancelled-quit",
+                                "%player%", player.getName(),
+                                "%currency%", request.getCurrencyType().name().toLowerCase()));
             }
         }
 

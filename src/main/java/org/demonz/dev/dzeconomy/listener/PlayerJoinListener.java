@@ -87,7 +87,7 @@ public class PlayerJoinListener implements Listener {
             }
         }
 
-        if (player.hasPermission("dzeconomy.admin")) {
+        if (player.hasPermission("dzeconomy.admin.update") || player.hasPermission("dzeconomy.admin")) {
             if (plugin.isUpdateAvailable()) {
                 String latestVersion = plugin.getLatestVersion();
                 MessagesUtil.sendMessage(player, "update-available",

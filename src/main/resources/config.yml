@@ -18,7 +18,7 @@ config-version: 4
 # ╚══════════════════════════════════════════════════════════════╝
 #
 # Configure how and where player data is stored.
-# Supported types: SQLITE, MYSQL
+# Supported types: SQLITE, MYSQL, FLATFILE
 #
 # ┌────────────────────────────────────────────────────────────┐
 # │  WARNING: Changing storage type requires a migration!      │
@@ -27,7 +27,7 @@ config-version: 4
 
 storage:
   # The storage backend to use.
-  # Options: SQLITE, MYSQL
+  # Options: SQLITE, MYSQL, FLATFILE
   type: SQLITE
 
   # ── MySQL Settings ──────────────────────────────────────────
@@ -38,6 +38,7 @@ storage:
     database: dzeconomy
     username: root
     password: changeme
+    use-ssl: false
     # Connection pool size (HikariCP).
     pool-size: 10
 
@@ -304,6 +305,27 @@ mob-rewards:
   # Permission: dzeconomy.mobreward.multiplier
   default-multiplier: 1.0
 
+  # ── Boss Bonus ──────────────────────────────────────────────
+  boss-bonus: 1.0
+  boss-types:
+    - ENDER_DRAGON
+    - WITHER
+    - WARDEN
+    - ELDER_GUARDIAN
+
+  # ── Notifications & Kill Attribution ────────────────────────
+  notify-threshold: 0.0
+  require-player-kill: true
+
+# ╔══════════════════════════════════════════════════════════════╗
+# ║                  WELCOME MESSAGES                           ║
+# ╚══════════════════════════════════════════════════════════════╝
+welcome-message:
+  enabled: true
+
+welcome-back-message:
+  enabled: false
+
 # ╔══════════════════════════════════════════════════════════════╗
 # ║                   REQUEST SETTINGS                          ║
 # ╚══════════════════════════════════════════════════════════════╝
@@ -323,7 +345,7 @@ request:
 # ║                    UPDATE SETTINGS                          ║
 # ╚══════════════════════════════════════════════════════════════╝
 #
-# Configure automatic update checking via the Modrinth API.
+# Configure automatic update checking via DemonZ API and Modrinth API.
 
 updates:
   # Whether to check for updates on startup and periodically.
@@ -340,7 +362,7 @@ updates:
 
   # ── Update source ───────────────────────────────────────────
   # auto checks both DemonZ and Modrinth and offers the newer release.
-  # Use demonZ or modrinth to force a single source.
+  # Use demonz or modrinth to force a single source.
   source: auto
 
   # Release channel to follow: stable, rc, beta, or alpha.
@@ -392,8 +414,9 @@ transactions:
 # ║                       BANKS                                ║
 # ╚══════════════════════════════════════════════════════════════╝
 #
-# Named shared accounts stored in banks.yml. When Vault is installed the
-# banks are also exposed through Vault's bank API.
+# Named shared accounts stored in SQLite/MySQL (dze_banks) or flatfile
+# banks.yml. When Vault is installed the banks are also exposed through
+# Vault's bank API.
 banks:
   enabled: false
   currency: money

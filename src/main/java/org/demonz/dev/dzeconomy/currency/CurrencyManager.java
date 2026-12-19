@@ -99,17 +99,18 @@ public class CurrencyManager {
             StorageProvider storage = plugin.getStorageProvider();
             PlayerData data = storage.loadPlayerData(uuid);
             if (data == null) {
-                data = new PlayerData(uuid);
-                // A null load can mean either "no row yet" or "storage error".
-                // Only grant new-player status (starting balances) when the
-                // player genuinely has no record, never on a load failure.
-                boolean known = false;
+                Boolean exists;
                 try {
-                    known = storage.playerDataExists(uuid);
+                    exists = storage.checkPlayerDataExists(uuid);
                 } catch (Exception e) {
                     plugin.getLogger().warning("Failed to verify player record for " + uuid + ": " + e.getMessage());
+                    exists = null;
                 }
-                data.setNewPlayer(!known);
+                if (exists == null) {
+                    return null;
+                }
+                data = new PlayerData(uuid);
+                data.setNewPlayer(!exists);
             } else {
                 long lastSeen = data.getLastSeen();
                 if (lastSeen > 0) {
@@ -133,29 +134,34 @@ public class CurrencyManager {
     }
     
     public void unloadPlayerData(UUID uuid) {
+        boolean evicted = false;
         ReentrantLock lock = getLock(uuid);
         lock.lock();
         try {
             PlayerData data = playerDataCache.get(uuid);
             if (data != null) {
-                savePlayerData(uuid);
-                playerDataCache.remove(uuid);
+                if (savePlayerDataInternal(uuid)) {
+                    playerDataCache.remove(uuid);
+                    evicted = true;
+                }
+            } else {
+                evicted = true;
             }
-            if (plugin.getLuckPermsIntegration() != null) {
-                plugin.getLuckPermsIntegration().removePlayer(uuid);
-            }
-            if (plugin.getRankManager() != null) {
-                plugin.getRankManager().removePlayerRank(uuid);
+            if (evicted) {
+                if (plugin.getLuckPermsIntegration() != null) {
+                    plugin.getLuckPermsIntegration().removePlayer(uuid);
+                }
+                if (plugin.getRankManager() != null) {
+                    plugin.getRankManager().removePlayerRank(uuid);
+                }
             }
         } finally {
-            
             lock.unlock();
         }
-        // Best-effort lock cleanup so playerLocks stays bounded by online
-        // players instead of every UUID ever seen. Only evict when no thread
-        // holds or waits on the lock.
-        playerLocks.computeIfPresent(uuid, (key, existing) ->
-                (!existing.isLocked() && !existing.hasQueuedThreads()) ? null : existing);
+        if (evicted) {
+            playerLocks.computeIfPresent(uuid, (key, existing) ->
+                    (!existing.isLocked() && !existing.hasQueuedThreads()) ? null : existing);
+        }
     }
     
     public PlayerData getPlayerData(UUID uuid) {
@@ -177,8 +183,10 @@ public class CurrencyManager {
         final boolean[] success = {false};
         withLock(uuid, () -> {
             PlayerData data = loadPlayerData(uuid);
+            if (data == null) return;
             double oldBalance = data.getBalance(type);
-            double result = MoneyUtil.add(oldBalance, amount, scale);
+            double roundedAmount = MoneyUtil.round(amount, scale);
+            double result = MoneyUtil.add(oldBalance, roundedAmount, scale);
             if (maxBalance >= 0 && result > maxBalance) {
                 result = MoneyUtil.round(maxBalance, scale);
             }
@@ -258,15 +266,17 @@ public class CurrencyManager {
         final boolean[] result = {false};
         withLock(uuid, () -> {
             PlayerData data = loadPlayerData(uuid);
+            if (data == null) return;
             double balance = data.getBalance(type);
-            if (MoneyUtil.compare(balance, amount) >= 0) {
-                double newBalance = MoneyUtil.subtract(balance, amount, scale);
-                if (!fireBalanceChange(uuid, type, balance, newBalance, -amount, reason)) {
+            double roundedAmount = MoneyUtil.round(amount, scale);
+            if (MoneyUtil.compare(balance, roundedAmount, scale) >= 0) {
+                double newBalance = MoneyUtil.subtract(balance, roundedAmount, scale);
+                if (!fireBalanceChange(uuid, type, balance, newBalance, -roundedAmount, reason)) {
                     return;
                 }
                 data.setBalance(type, newBalance);
-                if (amount != 0) {
-                    logTransaction(uuid, null, type, reason, -amount, newBalance, "balance remove");
+                if (roundedAmount != 0) {
+                    logTransaction(uuid, null, type, reason, -roundedAmount, newBalance, "balance remove");
                 }
                 result[0] = true;
             }
@@ -284,6 +294,7 @@ public class CurrencyManager {
         final boolean[] success = {false};
         withLock(uuid, () -> {
             PlayerData data = loadPlayerData(uuid);
+            if (data == null) return;
             double oldBalance = data.getBalance(type);
             double rounded = MoneyUtil.round(amount, scale);
             if (!fireBalanceChange(uuid, type, oldBalance, rounded, rounded - oldBalance, reason)) {
@@ -301,7 +312,7 @@ public class CurrencyManager {
     
     public double getBalance(UUID uuid, CurrencyType type) {
         PlayerData data = loadPlayerData(uuid);
-        return data.getBalance(type);
+        return data != null ? data.getBalance(type) : 0.0;
     }
 
     public double getBalance(UUID uuid, String currencyName) {
@@ -311,160 +322,86 @@ public class CurrencyManager {
     }
     
     public boolean hasBalance(UUID uuid, CurrencyType type, double amount) {
-        return getBalance(uuid, type) >= amount;
+        return MoneyUtil.compare(getBalance(uuid, type), amount, getDecimalPlaces(type)) >= 0;
     }
-    
+
     public boolean transfer(UUID from, UUID to, CurrencyType type, double amount) {
-        if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0 || from.equals(to)) return false;
-        int scale = getDecimalPlaces(type);
-        
-        UUID first = from.compareTo(to) < 0 ? from : to;
-        UUID second = from.compareTo(to) < 0 ? to : from;
-        
-        ReentrantLock lock1 = getLock(first);
-        ReentrantLock lock2 = getLock(second);
-        
-        lock1.lock();
-        try {
-            lock2.lock();
-            try {
-                PlayerData fromData = loadPlayerData(from);
-                PlayerData toData = loadPlayerData(to);
-                
-                if (MoneyUtil.compare(fromData.getBalance(type), amount) < 0) return false;
-                
-                double taxRate = plugin.getRankManager().getTransferTaxRate(from, type);
-                taxRate = Math.max(0.0, Math.min(1.0, taxRate));
-                double tax = MoneyUtil.multiply(amount, taxRate, scale);
-                double received = MoneyUtil.subtract(amount, tax, scale);
-
-                double fromOld = fromData.getBalance(type);
-                double toOld = toData.getBalance(type);
-                double fromNew = MoneyUtil.subtract(fromOld, amount, scale);
-                double toNew = MoneyUtil.add(toOld, received, scale);
-                if (!fireBalanceChange(from, type, fromOld, fromNew, -amount, TransactionType.TRANSFER)
-                        || !fireBalanceChange(to, type, toOld, toNew, received, TransactionType.TRANSFER)) {
-                    return false;
-                }
-
-                fromData.setBalance(type, fromNew);
-                toData.setBalance(type, toNew);
-                fromData.addMoneySent(type, amount);
-                toData.addMoneyReceived(type, received);
-
-                logTransaction(from, to, type, TransactionType.TRANSFER, -amount, fromNew, "transfer out");
-                logTransaction(to, from, type, TransactionType.TRANSFER, received, toNew, "transfer in");
-                if (tax > 0) {
-                    logTransaction(from, to, type, TransactionType.TAX, tax, fromNew, "transfer tax");
-                }
-                
-                return true;
-            } finally {
-                lock2.unlock();
-            }
-        } finally {
-            lock1.unlock();
-        }
+        return executeTransfer(from, to, type, amount, -1, true);
     }
-    
+
     public boolean transfer(UUID from, UUID to, CurrencyType type, double amount, double dailyLimit) {
+        return executeTransfer(from, to, type, amount, dailyLimit, true);
+    }
+
+    public boolean transferExact(UUID from, UUID to, CurrencyType type, double amount) {
+        return executeTransfer(from, to, type, amount, -1, false);
+    }
+
+    private boolean executeTransfer(UUID from, UUID to, CurrencyType type, double amount,
+                                    double dailyLimit, boolean applyTax) {
         if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0 || from.equals(to)) return false;
         int scale = getDecimalPlaces(type);
-        
+        double roundedAmount = MoneyUtil.round(amount, scale);
+        if (roundedAmount <= 0) return false;
+        double maxBalance = getMaxBalance(type);
+
         UUID first = from.compareTo(to) < 0 ? from : to;
         UUID second = from.compareTo(to) < 0 ? to : from;
-        
+
         ReentrantLock lock1 = getLock(first);
         ReentrantLock lock2 = getLock(second);
-        
+
         lock1.lock();
         try {
             lock2.lock();
             try {
                 PlayerData fromData = loadPlayerData(from);
                 PlayerData toData = loadPlayerData(to);
-                
-                if (MoneyUtil.compare(fromData.getBalance(type), amount) < 0) return false;
-                
+                if (fromData == null || toData == null) return false;
+
+                if (MoneyUtil.compare(fromData.getBalance(type), roundedAmount, scale) < 0) return false;
+
                 if (dailyLimit > 0) {
-                    double dailySent = fromData.getDailySent(type);
-                    if (dailySent + amount > dailyLimit) return false;
+                    double projectedDaily = MoneyUtil.add(fromData.getDailySent(type), roundedAmount, scale);
+                    if (MoneyUtil.compare(projectedDaily, dailyLimit, scale) > 0) return false;
                 }
-                
-                double taxRate = plugin.getRankManager().getTransferTaxRate(from, type);
-                taxRate = Math.max(0.0, Math.min(1.0, taxRate));
-                double tax = MoneyUtil.multiply(amount, taxRate, scale);
-                double received = MoneyUtil.subtract(amount, tax, scale);
+
+                double tax = 0.0;
+                double received = roundedAmount;
+                if (applyTax) {
+                    double taxRate = plugin.getRankManager().getTransferTaxRate(from, type);
+                    taxRate = Math.max(0.0, Math.min(1.0, taxRate));
+                    tax = MoneyUtil.multiply(roundedAmount, taxRate, scale);
+                    received = MoneyUtil.subtract(roundedAmount, tax, scale);
+                }
 
                 double fromOld = fromData.getBalance(type);
                 double toOld = toData.getBalance(type);
-                double fromNew = MoneyUtil.subtract(fromOld, amount, scale);
+                double fromNew = MoneyUtil.subtract(fromOld, roundedAmount, scale);
                 double toNew = MoneyUtil.add(toOld, received, scale);
-                if (!fireBalanceChange(from, type, fromOld, fromNew, -amount, TransactionType.TRANSFER)
+                if (maxBalance >= 0 && MoneyUtil.compare(toNew, maxBalance, scale) > 0) {
+                    return false;
+                }
+
+                if (!fireBalanceChange(from, type, fromOld, fromNew, -roundedAmount, TransactionType.TRANSFER)
                         || !fireBalanceChange(to, type, toOld, toNew, received, TransactionType.TRANSFER)) {
                     return false;
                 }
 
                 fromData.setBalance(type, fromNew);
                 toData.setBalance(type, toNew);
-                fromData.addMoneySent(type, amount);
+                fromData.addMoneySent(type, roundedAmount);
                 toData.addMoneyReceived(type, received);
 
-                logTransaction(from, to, type, TransactionType.TRANSFER, -amount, fromNew, "transfer out");
+                logTransaction(from, to, type, TransactionType.TRANSFER, -roundedAmount, fromNew, "transfer out");
                 logTransaction(to, from, type, TransactionType.TRANSFER, received, toNew, "transfer in");
                 if (tax > 0) {
                     logTransaction(from, to, type, TransactionType.TAX, tax, fromNew, "transfer tax");
                 }
-                
+
                 if (dailyLimit > 0) {
-                    fromData.addDailySent(type, amount);
+                    fromData.addDailySent(type, roundedAmount);
                 }
-                
-                return true;
-            } finally {
-                lock2.unlock();
-            }
-        } finally {
-            lock1.unlock();
-        }
-    }
-    
-    public boolean transferExact(UUID from, UUID to, CurrencyType type, double amount) {
-        if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0 || from.equals(to)) return false;
-        int scale = getDecimalPlaces(type);
-
-        UUID first = from.compareTo(to) < 0 ? from : to;
-        UUID second = from.compareTo(to) < 0 ? to : from;
-
-        ReentrantLock lock1 = getLock(first);
-        ReentrantLock lock2 = getLock(second);
-
-        lock1.lock();
-        try {
-            lock2.lock();
-            try {
-                PlayerData fromData = loadPlayerData(from);
-                PlayerData toData = loadPlayerData(to);
-
-                if (MoneyUtil.compare(fromData.getBalance(type), amount) < 0) return false;
-
-                double fromOld = fromData.getBalance(type);
-                double toOld = toData.getBalance(type);
-                double fromNew = MoneyUtil.subtract(fromOld, amount, scale);
-                double toNew = MoneyUtil.add(toOld, amount, scale);
-                if (!fireBalanceChange(from, type, fromOld, fromNew, -amount, TransactionType.TRANSFER)
-                        || !fireBalanceChange(to, type, toOld, toNew, amount, TransactionType.TRANSFER)) {
-                    return false;
-                }
-
-                fromData.setBalance(type, fromNew);
-                toData.setBalance(type, toNew);
-
-                fromData.addMoneySent(type, amount);
-                toData.addMoneyReceived(type, amount);
-
-                logTransaction(from, to, type, TransactionType.TRANSFER, -amount, fromNew, "transfer out");
-                logTransaction(to, from, type, TransactionType.TRANSFER, amount, toNew, "transfer in");
 
                 return true;
             } finally {
@@ -477,36 +414,45 @@ public class CurrencyManager {
 
     public boolean convert(UUID uuid, CurrencyType from, CurrencyType to, double amount) {
         if (Double.isNaN(amount) || Double.isInfinite(amount) || amount <= 0 || from == to) return false;
+        int fromScale = getDecimalPlaces(from);
         int scale = getDecimalPlaces(to);
-        
+        double roundedAmount = MoneyUtil.round(amount, fromScale);
+        if (roundedAmount <= 0) return false;
+        double maxToBalance = getMaxBalance(to);
+
         final boolean[] result = {false};
         withLock(uuid, () -> {
             PlayerData data = loadPlayerData(uuid);
-            if (MoneyUtil.compare(data.getBalance(from), amount) < 0) return;
-            
+            if (data == null) return;
+            if (MoneyUtil.compare(data.getBalance(from), roundedAmount, fromScale) < 0) return;
+
             double rate = plugin.getConfigManager().getConfig().getDouble(
                 "conversion.rates." + from.getId() + "-to-" + to.getId(), 1.0
             );
-            if (rate <= 0) return;
-            
-            double feePercent = plugin.getConfigManager().getConfig().getDouble("conversion.fee-percent", 0.0);
-            double converted = MoneyUtil.multiply(amount, rate, scale);
+            if (!Double.isFinite(rate) || rate <= 0) return;
+
+            double feePercent = Math.max(0.0, Math.min(100.0,
+                    plugin.getConfigManager().getConfig().getDouble("conversion.fee-percent", 0.0)));
+            double converted = MoneyUtil.multiply(roundedAmount, rate, scale);
             double fee = MoneyUtil.multiply(converted, feePercent / 100.0, scale);
             double received = MoneyUtil.subtract(converted, fee, scale);
             if (received <= 0) return;
 
             double oldFrom = data.getBalance(from);
             double oldTo = data.getBalance(to);
-            double newFrom = MoneyUtil.subtract(oldFrom, amount, getDecimalPlaces(from));
+            double newFrom = MoneyUtil.subtract(oldFrom, roundedAmount, fromScale);
             double newTo = MoneyUtil.add(oldTo, received, scale);
-            if (!fireBalanceChange(uuid, from, oldFrom, newFrom, -amount, TransactionType.CONVERT)
+            if (maxToBalance >= 0 && MoneyUtil.compare(newTo, maxToBalance, scale) > 0) {
+                return;
+            }
+            if (!fireBalanceChange(uuid, from, oldFrom, newFrom, -roundedAmount, TransactionType.CONVERT)
                     || !fireBalanceChange(uuid, to, oldTo, newTo, received, TransactionType.CONVERT)) {
                 return;
             }
 
             data.setBalance(from, newFrom);
             data.setBalance(to, newTo);
-            logTransaction(uuid, null, from, TransactionType.CONVERT, -amount, newFrom,
+            logTransaction(uuid, null, from, TransactionType.CONVERT, -roundedAmount, newFrom,
                     "convert to " + to.getId());
             logTransaction(uuid, null, to, TransactionType.CONVERT, received, newTo,
                     "convert from " + from.getId());
@@ -567,6 +513,15 @@ public class CurrencyManager {
     }
     
     public void savePlayerData(UUID uuid) {
+        savePlayerDataInternal(uuid);
+    }
+
+    public boolean savePlayerDataWithResult(UUID uuid) {
+        return savePlayerDataInternal(uuid);
+    }
+
+    private boolean savePlayerDataInternal(UUID uuid) {
+        final boolean[] ok = {true};
         withLock(uuid, () -> {
             PlayerData data = playerDataCache.get(uuid);
             if (data != null && data.isDirty()) {
@@ -574,12 +529,15 @@ public class CurrencyManager {
                     boolean saved = plugin.getStorageProvider().savePlayerData(data);
                     if (!saved) {
                         plugin.getLogger().severe("Failed to save player data for " + uuid);
+                        ok[0] = false;
                     }
                 } catch (Exception e) {
                     plugin.getLogger().severe("Failed to save player data for " + uuid + ": " + e.getMessage());
+                    ok[0] = false;
                 }
             }
         });
+        return ok[0];
     }
     
     public void savePlayerDataAsync(UUID uuid) {
@@ -593,15 +551,13 @@ public class CurrencyManager {
     }
     
     public java.util.concurrent.CompletableFuture<List<Map.Entry<UUID, Double>>> getBalanceTopAsync(CurrencyType type, int limit) {
+        int safeLimit = Math.max(1, limit);
         return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
-            List<Map.Entry<UUID, Double>> storageTop = plugin.getStorageProvider().getTopBalances(type.getId(), limit);
+            List<Map.Entry<UUID, Double>> storageTop = plugin.getStorageProvider().getTopBalances(type.getId(), safeLimit);
 
             Map<UUID, Double> cacheSnapshot = new HashMap<>();
             for (PlayerData data : playerDataCache.values()) {
-                double balance = data.getBalance(type);
-                if (balance > 0) {
-                    cacheSnapshot.put(data.getUuid(), balance);
-                }
+                cacheSnapshot.put(data.getUuid(), data.getBalance(type));
             }
             if (cacheSnapshot.isEmpty()) {
                 return storageTop;
@@ -612,15 +568,18 @@ public class CurrencyManager {
             for (Map.Entry<UUID, Double> entry : storageTop) {
                 seen.add(entry.getKey());
                 Double cached = cacheSnapshot.get(entry.getKey());
-                merged.add(new java.util.AbstractMap.SimpleEntry<>(entry.getKey(), cached != null ? cached : entry.getValue()));
+                double value = cached != null ? cached : entry.getValue();
+                if (value > 0) {
+                    merged.add(new java.util.AbstractMap.SimpleEntry<>(entry.getKey(), value));
+                }
             }
             for (Map.Entry<UUID, Double> entry : cacheSnapshot.entrySet()) {
-                if (!seen.contains(entry.getKey())) {
+                if (!seen.contains(entry.getKey()) && entry.getValue() > 0) {
                     merged.add(new java.util.AbstractMap.SimpleEntry<>(entry.getKey(), entry.getValue()));
                 }
             }
             merged.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
-            return merged.size() > limit ? new ArrayList<>(merged.subList(0, limit)) : merged;
+            return merged.size() > safeLimit ? new ArrayList<>(merged.subList(0, safeLimit)) : merged;
         });
     }
     

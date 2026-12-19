@@ -42,22 +42,27 @@ public class ConfigManager {
 
         String language = config.getString("language", "en");
         if (language != null && !language.equalsIgnoreCase("en")) {
-            String resource = "messages_" + language.toLowerCase() + ".yml";
-            File languageFile = new File(plugin.getDataFolder(), resource);
-            if (!languageFile.exists() && plugin.getResource(resource) != null) {
-                try {
-                    plugin.saveResource(resource, false);
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-            if (languageFile.exists() && plugin.getResource(resource) != null) {
-                FileConfiguration translated = loadConfig(resource);
-                translated.setDefaults(messages);
-                messages = translated;
+            String safeLang = language.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!safeLang.matches("[a-z0-9_-]{2,16}")) {
+                plugin.getLogger().warning("Invalid language code '" + language + "'; using messages.yml.");
             } else {
-                plugin.getLogger().warning("Language '" + language
-                        + "' has no messages_" + language.toLowerCase()
-                        + ".yml bundled; using messages.yml.");
+                String resource = "messages_" + safeLang + ".yml";
+                File languageFile = new File(plugin.getDataFolder(), resource);
+                if (!languageFile.exists() && plugin.getResource(resource) != null) {
+                    try {
+                        plugin.saveResource(resource, false);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+                if (languageFile.exists()) {
+                    FileConfiguration translated = loadConfig(resource);
+                    translated.setDefaults(messages);
+                    messages = translated;
+                } else {
+                    plugin.getLogger().warning("Language '" + language
+                            + "' has no " + resource
+                            + " bundled or present in plugin folder; using messages.yml.");
+                }
             }
         }
     }
@@ -108,10 +113,10 @@ public class ConfigManager {
             case "mob-rewards.yml":
                 mobRewardsFile = file;
                 break;
+            case "messages.yml":
+                messagesFile = file;
+                break;
             default:
-                if (fileName.startsWith("messages")) {
-                    messagesFile = file;
-                }
                 break;
         }
         

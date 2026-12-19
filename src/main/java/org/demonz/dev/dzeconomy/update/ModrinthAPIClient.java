@@ -27,8 +27,11 @@ public class ModrinthAPIClient {
     }
 
     public List<UpdateCandidate> fetchCandidates(String platformLoader) throws Exception {
-        String loaders = URLEncoder.encode("[\"" + platformLoader + "\"]", StandardCharsets.UTF_8);
-        String url = API_BASE + "/project/" + projectId + "/version?loaders=" + loaders;
+        return fetchCandidates(platformLoader, null);
+    }
+
+    public List<UpdateCandidate> fetchCandidates(String platformLoader, String mcVersion) throws Exception {
+        String url = buildVersionUrl(projectId, platformLoader, mcVersion);
 
         HttpURLConnection conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
         conn.setRequestMethod("GET");
@@ -70,6 +73,21 @@ public class ModrinthAPIClient {
             }
         }
         return best != null ? new ModrinthVersion(best.getVersionNumber(), best.getVersionNumber()) : null;
+    }
+
+    static String buildVersionUrl(String projectId, String platformLoader, String mcVersion) {
+        String encodedProject = URLEncoder.encode(projectId, StandardCharsets.UTF_8).replace("+", "%20");
+        String loaders = URLEncoder.encode("[\"" + platformLoader + "\"]", StandardCharsets.UTF_8);
+        StringBuilder url = new StringBuilder(API_BASE)
+                .append("/project/")
+                .append(encodedProject)
+                .append("/version?loaders=")
+                .append(loaders);
+        if (mcVersion != null && !mcVersion.isBlank()) {
+            String games = URLEncoder.encode("[\"" + mcVersion.trim() + "\"]", StandardCharsets.UTF_8);
+            url.append("&game_versions=").append(games);
+        }
+        return url.toString();
     }
 
     static List<UpdateCandidate> parseCandidates(String json) {

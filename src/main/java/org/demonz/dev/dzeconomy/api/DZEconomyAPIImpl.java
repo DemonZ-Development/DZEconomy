@@ -98,12 +98,15 @@ public class DZEconomyAPIImpl implements DZEconomyAPI {
     @Override
     public @NotNull String formatCurrency(double amount, @NotNull CurrencyType type) {
         String symbol = type.getDefaultSymbol();
+        String formatted = NumberFormatter.formatFull(amount);
         try {
-            symbol = getPlugin().getConfigManager().getConfig()
+            DZEconomy plugin = getPlugin();
+            symbol = plugin.getConfigManager().getConfig()
                     .getString("currencies." + type.getId() + ".symbol", symbol);
+            formatted = plugin.getCurrencyManager().formatAmount(type, amount);
         } catch (IllegalStateException ignored) {
         }
-        return symbol + NumberFormatter.formatFull(amount);
+        return symbol + formatted;
     }
     
     @Override

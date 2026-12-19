@@ -85,4 +85,20 @@ class MinecraftVersionTest {
         assertThat(version).isNotNull();
         assertThat(version.getDisplayVersion()).isEqualTo("26.3");
     }
+
+    @Test
+    @DisplayName("Parses all 26.x releases through 26.4.1 build alpha")
+    void parseAll26xVersions() {
+        assertThat(MinecraftVersion.parse("26.1").getDisplayVersion()).isEqualTo("26.1");
+        assertThat(MinecraftVersion.parse("26.1.1").getDisplayVersion()).isEqualTo("26.1.1");
+        assertThat(MinecraftVersion.parse("26.1.2").getDisplayVersion()).isEqualTo("26.1.2");
+        assertThat(MinecraftVersion.parse("26.2").getDisplayVersion()).isEqualTo("26.2");
+        assertThat(MinecraftVersion.parse("26.4").getDisplayVersion()).isEqualTo("26.4");
+        assertThat(MinecraftVersion.parse("26.4.1").getDisplayVersion()).isEqualTo("26.4.1");
+        MinecraftVersion alpha = MinecraftVersion.parse("26.4.1.build.74-alpha");
+        assertThat(alpha).isNotNull();
+        assertThat(alpha.getDisplayVersion()).isEqualTo("26.4.1");
+        assertThat(alpha.isYearBased()).isTrue();
+        assertThat(alpha.compareTo(MinecraftVersion.parse("26.4"))).isPositive();
+    }
 }
