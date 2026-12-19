@@ -7,16 +7,25 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Plugin on Ubuntu 24.04
-    runs-on: self-hosted
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 25
+      - name: Setup Java 21 (Tests)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Java 25 (Compile)
         uses: actions/setup-java@v4
         with:
           java-version: '25'
@@ -25,8 +34,11 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
       - name: Build and Test with Gradle
-        run: ./gradlew build
+        run: ./gradlew test shadowJar --no-daemon
 
       - name: Upload Plugin JAR
         uses: actions/upload-artifact@v4
@@ -38,7 +50,7 @@ jobs:
 
       - name: Build Summary
         run: |
-          echo "DZEconomy Build Complete!"
-          echo "Java: Temurin JDK 25 (Java 17 bytecode)"
+          echo "DZEconomy Build Complete"
+          echo "Java: Temurin JDK 25 (Java 17 bytecode, tests on JDK 21)"
           echo "OS: Ubuntu 24.04"
-          echo "Artifact: $(basename build/libs/DZEconomy-*.jar)"
+          ls -1 build/libs/DZEconomy-*.jar

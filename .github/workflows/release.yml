@@ -11,13 +11,19 @@ permissions:
 jobs:
   release:
     name: Build & Publish Release
-    runs-on: self-hosted
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 25
+      - name: Setup Java 21 (Tests)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Java 25 (Compile)
         uses: actions/setup-java@v4
         with:
           java-version: '25'
@@ -26,22 +32,29 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
       - name: Verify Tag Matches Project Version
+        shell: bash
         run: |
-          TAG_VERSION=${GITHUB_REF#refs/tags/}
-          VERSION=${TAG_VERSION#v}
-          PROJECT_VERSION=$(grep -E "^version\s*=" build.gradle | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")
-          echo "Tag version: $VERSION | build.gradle version: $PROJECT_VERSION"
-          if [ -z "$PROJECT_VERSION" ] || [ "$PROJECT_VERSION" != "$VERSION" ]; then
-            echo "Version mismatch between tag ($TAG_VERSION) and build.gradle ($PROJECT_VERSION)" >&2
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF#refs/tags/}"
+          VERSION="${TAG_VERSION#v}"
+          PROJECT_VERSION="$(tr -d '\r' < build.gradle | grep -E "^version\s*=" | head -n 1 | sed -E "s/.*['\"]([^'\"]+)['\"].*/\1/")"
+          echo "Tag version: ${VERSION} | build.gradle version: ${PROJECT_VERSION}"
+          if [ -z "${PROJECT_VERSION}" ] || [ "${PROJECT_VERSION}" != "${VERSION}" ]; then
+            echo "Version mismatch between tag (${TAG_VERSION}) and build.gradle (${PROJECT_VERSION})" >&2
             exit 1
           fi
 
       - name: Build and Test with Gradle
-        run: ./gradlew build
+        run: ./gradlew test shadowJar --no-daemon
 
       - name: Generate SHA-256 Checksums
+        shell: bash
         run: |
+          set -euo pipefail
           cd build/libs
           ls -1 DZEconomy-*.jar
           sha256sum DZEconomy-*.jar > sha256sums.txt
@@ -55,6 +68,7 @@ jobs:
             build/libs/sha256sums.txt
           draft: false
           prerelease: false
+          fail_on_unmatched_files: true
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
