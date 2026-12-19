@@ -373,7 +373,7 @@ public class EconomyCommand implements TabExecutor {
                         for (org.demonz.dev.dzeconomy.transaction.TransactionRecord record : records) {
                             String counterparty = record.getCounterparty() != null
                                     ? " &8-> &7" + resolvePlayerName(record.getCounterparty()) : "";
-                            String amountColor = record.getAmount() >= 0 ? "&a+" : "&c";
+                            String amountColor = record.getAmount() >= 0 ? "&a+" : "&c-";
                             sender.sendMessage(MessagesUtil.colorize("  &8▸ &7"
                                     + safeFormat.format(new java.util.Date(record.getTimestamp()))
                                     + " &8| &e" + record.getType().name().toLowerCase().replace('_', ' ')

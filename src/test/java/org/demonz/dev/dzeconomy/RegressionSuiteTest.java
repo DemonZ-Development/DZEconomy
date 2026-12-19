@@ -258,9 +258,29 @@ class RegressionSuiteTest {
 
             assertThat(provider.deleteBank(bank.getKey())).isTrue();
             assertThat(provider.loadBanks()).extracting(Bank::getName).doesNotContain("Guild");
+
+            org.demonz.dev.dzeconomy.transaction.TransactionRecord rec =
+                    org.demonz.dev.dzeconomy.transaction.TransactionRecord.create(
+                            unknown, null, CurrencyType.MONEY,
+                            org.demonz.dev.dzeconomy.transaction.TransactionType.PAYOUT,
+                            10.0, 10.0, "dup-test");
+            provider.logTransactions(List.of(rec));
+            provider.logTransactions(List.of(rec));
+            assertThat(provider.getTransactions(unknown, 10, 0)).hasSize(1);
         } finally {
             provider.close();
         }
+    }
+
+    @Test
+    @DisplayName("MessagesUtil formats payouts.received with symbol without unreplaced placeholders")
+    void payoutMessageReplacesSymbol() {
+        MessagesUtil util = new MessagesUtil(plugin);
+        String msg = util.getMessage("payouts.received",
+                "%currency%", "money",
+                "%symbol%", "$",
+                "%amount%", "100.00");
+        assertThat(msg).contains("$100.00").doesNotContain("{symbol}");
     }
 
     @Test

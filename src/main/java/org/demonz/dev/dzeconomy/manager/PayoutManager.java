@@ -103,9 +103,12 @@ public class PayoutManager {
         if (plugin.getCurrencyManager().addBalance(player.getUniqueId(), currency, amount,
                 TransactionType.PAYOUT)) {
             if (notify) {
+                String symbol = plugin.getConfigManager().getConfig().getString(
+                        "currencies." + currency.getId() + ".symbol", currency.getDefaultSymbol());
                 FoliaAdapter.runAtEntity(plugin, player, () -> MessagesUtil.sendMessage(player,
                         "payouts.received",
                         "%currency%", currency.getId().toLowerCase(),
+                        "%symbol%", symbol,
                         "%amount%", plugin.getCurrencyManager().formatAmount(currency, amount)));
             }
             return true;

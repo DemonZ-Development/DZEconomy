@@ -446,7 +446,7 @@ public class SQLiteStorageProvider implements StorageProvider {
         try (Connection connection = getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement stmt = connection.prepareStatement(
-                    "INSERT INTO dze_transactions (id, player_uuid, counterparty_uuid, currency_type, tx_type, " +
+                    "INSERT OR IGNORE INTO dze_transactions (id, player_uuid, counterparty_uuid, currency_type, tx_type, " +
                     "amount, balance_after, timestamp, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 for (TransactionRecord record : records) {
                     bindTransaction(stmt, record);

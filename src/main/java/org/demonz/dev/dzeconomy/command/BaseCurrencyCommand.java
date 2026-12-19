@@ -462,7 +462,7 @@ public abstract class BaseCurrencyCommand implements TabExecutor {
                         if (record.getCounterparty() != null) {
                             counterparty = " &8-> &7" + resolvePlayerName(record.getCounterparty());
                         }
-                        String amountColor = record.getAmount() >= 0 ? "&a+" : "&c";
+                        String amountColor = record.getAmount() >= 0 ? "&a+" : "&c-";
                         sender.sendMessage(MessagesUtil.colorize("  &8▸ &7"
                                 + safeFormat.format(new java.util.Date(record.getTimestamp()))
                                 + " &8| &e" + prettyType(record.getType().name())

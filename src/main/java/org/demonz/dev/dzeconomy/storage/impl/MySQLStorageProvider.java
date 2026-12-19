@@ -445,7 +445,7 @@ public class MySQLStorageProvider implements StorageProvider {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try (PreparedStatement stmt = conn.prepareStatement(
-                    "INSERT INTO dze_transactions (id, player_uuid, counterparty_uuid, currency_type, tx_type, " +
+                    "INSERT IGNORE INTO dze_transactions (id, player_uuid, counterparty_uuid, currency_type, tx_type, " +
                     "amount, balance_after, timestamp, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 for (TransactionRecord record : records) {
                     stmt.setString(1, record.getId());
